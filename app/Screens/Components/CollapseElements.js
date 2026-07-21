@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { SafeAreaView, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Collapsible from 'react-native-collapsible';
 import FontAwesome from "react-native-vector-icons/FontAwesome";
 import Header from '../../layout/Header';

@@ -1,9 +1,9 @@
-import React, { useEffect } from 'react';
-import { SafeAreaView, ScrollView, Text, View, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { ScrollView, Text, View, StyleSheet, TouchableOpacity, Dimensions, Animated } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../constants/theme';
 import Header from '../../layout/Header';
 import FeatherIcon from 'react-native-vector-icons/Feather';
-import Animated, { useSharedValue, useAnimatedStyle, withDelay, withTiming, withSpring } from 'react-native-reanimated';
 
 const { width } = Dimensions.get('window');
 
@@ -53,23 +53,35 @@ const SERVICES_DATA = [
 ];
 
 const ServiceCard = ({ item, index }) => {
-    const translateY = useSharedValue(30); // Reduced from 50
-    const opacity = useSharedValue(0);
+    const translateY = useRef(new Animated.Value(30)).current;
+    const opacity = useRef(new Animated.Value(0)).current;
 
     useEffect(() => {
-        translateY.value = withDelay(index * 50, withSpring(0, { damping: 14, stiffness: 100 })); // Reduced delay from 100
-        opacity.value = withDelay(index * 50, withTiming(1, { duration: 400 }));
+        Animated.parallel([
+            Animated.spring(translateY, {
+                toValue: 0,
+                damping: 14,
+                stiffness: 100,
+                delay: index * 50,
+                useNativeDriver: true,
+            }),
+            Animated.timing(opacity, {
+                toValue: 1,
+                duration: 400,
+                delay: index * 50,
+                useNativeDriver: true,
+            })
+        ]).start();
     }, []);
 
-    const animatedStyle = useAnimatedStyle(() => {
-        return {
-            opacity: opacity.value,
-            transform: [{ translateY: translateY.value }],
-        };
-    });
-
     return (
-        <Animated.View style={[styles.serviceCardWrapper, animatedStyle]}>
+        <Animated.View style={[
+            styles.serviceCardWrapper,
+            {
+                opacity: opacity,
+                transform: [{ translateY: translateY }]
+            }
+        ]}>
             <TouchableOpacity
                 style={[styles.serviceCard, { backgroundColor: item.bg }]}
                 activeOpacity={0.9}

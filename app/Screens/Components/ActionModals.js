@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, SafeAreaView, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ripple from 'react-native-material-ripple';
 import { SvgXml } from 'react-native-svg';
 import FeatherIcon from "react-native-vector-icons/Feather";

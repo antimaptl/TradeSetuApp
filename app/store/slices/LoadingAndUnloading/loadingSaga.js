@@ -3,6 +3,7 @@ import {
   fetchContractsWithLoadingApi,
   searchContractsApi,
   createContractLoadingApi,
+  fetchContractLoadingsApi,
 } from '../../../services/api/LoadingAndUnloading/loadingApi';
 import {
   fetchContractsWithLoadingSuccess,
@@ -11,6 +12,8 @@ import {
   searchContractsFailure,
   createContractLoadingSuccess,
   createContractLoadingFailure,
+  fetchContractLoadingsSuccess,
+  fetchContractLoadingsFailure,
 } from './loadingSlice';
 
 
@@ -25,11 +28,24 @@ function* fetchContractsWithLoadingSaga() {
   }
 }
 
+// Worker saga: Fetch all contract loadings
+function* fetchContractLoadingsSaga() {
+  try {
+    const response = yield call(fetchContractLoadingsApi);
+    const loadings = response?.data || response?.loadings || response || [];
+    yield put(fetchContractLoadingsSuccess(loadings));
+  } catch (error) {
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to fetch loadings';
+    yield put(fetchContractLoadingsFailure(errorMessage));
+  }
+}
+
 // Worker saga: Search contracts
 function* searchContractsSaga(action) {
   try {
     const response = yield call(searchContractsApi, action.payload);
-    yield put(searchContractsSuccess(response));
+    const contractsList = Array.isArray(response) ? response : (response?.contracts || response?.data || []);
+    yield put(searchContractsSuccess(contractsList));
   } catch (error) {
     const errorMessage = error.response?.data?.message || error.message || 'Failed to search contracts';
     yield put(searchContractsFailure(errorMessage));
@@ -50,6 +66,7 @@ function* createContractLoadingSaga(action) {
 // Watcher saga
 export default function* loadingAndUnloadingWatcher() {
   yield takeLatest('loadingAndUnloading/fetchContractsWithLoadingRequest', fetchContractsWithLoadingSaga);
+  yield takeLatest('loadingAndUnloading/fetchContractLoadingsRequest', fetchContractLoadingsSaga);
   yield takeLatest('loadingAndUnloading/searchContractsRequest', searchContractsSaga);
   // yield takeLatest('loadingAndUnloading/createContractLoadingRequest', createContractLoadingSaga); // Deprecated: Replaced by submitLoadingData thunk
 }

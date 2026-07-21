@@ -66,7 +66,7 @@ const ContractSearchForm = ({ onSearch, onClear, showValidationError = true }) =
         const options = [];
         
         // Add parties
-        if (parties && parties.length > 0) {
+        if (parties && Array.isArray(parties) && parties.length > 0) {
             const partyOpts = parties.map(party => ({
                 title: party.party_name || party.name,
                 id: party.id
@@ -75,7 +75,7 @@ const ContractSearchForm = ({ onSearch, onClear, showValidationError = true }) =
         }
         
         // Add entities
-        if (entities && entities.length > 0) {
+        if (entities && Array.isArray(entities) && entities.length > 0) {
             const entityOpts = entities.map(entity => ({
                 title: entity.entity_name || entity.name,
                 id: entity.id
@@ -89,7 +89,7 @@ const ContractSearchForm = ({ onSearch, onClear, showValidationError = true }) =
 
     // Update commodity options
     useEffect(() => {
-        if (commodities && commodities.length > 0) {
+        if (commodities && Array.isArray(commodities) && commodities.length > 0) {
             const opts = commodities.map(commodity => ({
                 title: commodity.category_name || commodity.commodity_name || commodity.name,
                 id: commodity.id

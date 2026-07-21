@@ -1,17 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-    SafeAreaView,
-    ScrollView,
-    Text,
-    TouchableOpacity,
-    View,
-    Image,
-    StyleSheet,
-    Dimensions,
-    StatusBar,
-    ActivityIndicator,
-    RefreshControl
-} from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View, Image, StyleSheet, Dimensions, StatusBar, ActivityIndicator, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import FeatherIcon from "react-native-vector-icons/Feather";
 import LinearGradient from 'react-native-linear-gradient';
@@ -20,6 +9,7 @@ import Header from '../../layout/Header';
 import axiosInstance from '../../services/api/axiosInstance';
 import { DASHBOARD_ENDPOINTS } from '../../constants/apiEndpoints';
 import { useFocusEffect } from '@react-navigation/native';
+import ComingSoon from '../../components/ComingSoon';
 
 
 const { width } = Dimensions.get('window');
@@ -93,6 +83,7 @@ const RECENT_CONTRACTS = [
 ];
 
 const MainHome = ({ navigation }) => {
+    // return <ComingSoon featureName="Home Dashboard" />;
 
     const [stats, setStats] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
@@ -443,7 +434,6 @@ const MainHome = ({ navigation }) => {
                     borderRadius: 16,
                     shadowColor: "#000",
                     shadowOffset: { width: 0, height: 4 },
-                    shadowOffset: { width: 0, height: 4 }, // Fixed duplicate line
                     shadowOpacity: 0.05,
                     shadowRadius: 10,
                     elevation: 5

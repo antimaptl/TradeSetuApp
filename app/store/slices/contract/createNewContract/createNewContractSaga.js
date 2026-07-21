@@ -31,7 +31,14 @@ function* getSellerRepresentativesSaga(action) {
     
     console.log('Seller Representatives API Response:', response.data);
     
-    const representatives = response.data.users || response.data || [];
+    let representatives = [];
+    if (response.data) {
+      if (Array.isArray(response.data.users)) {
+        representatives = response.data.users;
+      } else if (Array.isArray(response.data)) {
+        representatives = response.data;
+      }
+    }
     yield put(getSellerRepresentativesSuccess(representatives));
   } catch (error) {
     console.error('Get Seller Representatives Error:', error.response?.data || error.message);
@@ -50,7 +57,14 @@ function* getBuyerRepresentativesSaga(action) {
     
     console.log('Buyer Representatives API Response:', response.data);
     
-    const representatives = response.data.users || response.data || [];
+    let representatives = [];
+    if (response.data) {
+      if (Array.isArray(response.data.users)) {
+        representatives = response.data.users;
+      } else if (Array.isArray(response.data)) {
+        representatives = response.data;
+      }
+    }
     yield put(getBuyerRepresentativesSuccess(representatives));
   } catch (error) {
     console.error('Get Buyer Representatives Error:', error.response?.data || error.message);
@@ -69,7 +83,14 @@ function* getSellerBrokerRepresentativesSaga(action) {
     
     console.log('Seller Broker Representatives API Response:', response.data);
     
-    const representatives = response.data.users || response.data || [];
+    let representatives = [];
+    if (response.data) {
+      if (Array.isArray(response.data.users)) {
+        representatives = response.data.users;
+      } else if (Array.isArray(response.data)) {
+        representatives = response.data;
+      }
+    }
     yield put(getSellerBrokerRepresentativesSuccess(representatives));
   } catch (error) {
     console.error('Get Seller Broker Representatives Error:', error.response?.data || error.message);
@@ -88,7 +109,14 @@ function* getBuyerBrokerRepresentativesSaga(action) {
     
     console.log('Buyer Broker Representatives API Response:', response.data);
     
-    const representatives = response.data.users || response.data || [];
+    let representatives = [];
+    if (response.data) {
+      if (Array.isArray(response.data.users)) {
+        representatives = response.data.users;
+      } else if (Array.isArray(response.data)) {
+        representatives = response.data;
+      }
+    }
     yield put(getBuyerBrokerRepresentativesSuccess(representatives));
   } catch (error) {
     console.error('Get Buyer Broker Representatives Error:', error.response?.data || error.message);

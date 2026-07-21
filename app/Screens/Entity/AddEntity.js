@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, ScrollView, Text, View, TouchableOpacity, Modal, FlatList, TouchableWithoutFeedback, Alert, ActivityIndicator } from 'react-native';
+import { ScrollView, Text, View, TouchableOpacity, Modal, FlatList, TouchableWithoutFeedback, ActivityIndicator, TextInput, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
@@ -8,6 +9,7 @@ import CustomButton from '../../components/CustomButton';
 import FeatherIcon from "react-native-vector-icons/Feather";
 import { useDispatch, useSelector } from 'react-redux';
 import { addEntityRequest, clearAddEntityError, resetAddEntity } from '../../store/slices/entity/addEntity';
+import { showAlert } from '../../store/slices/alert/alertSlice';
 
 const LabelWithIcon = ({ icon, label }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
@@ -19,10 +21,14 @@ const LabelWithIcon = ({ icon, label }) => (
 const registerAsOptions = [
     { value: "Trader", label: "Trader" },
     { value: "Broker", label: "Broker" },
-    { value: "Both Trader and Broker", label: "Both Trader and Broker" },
 ];
 
 const entityTypes = [
+    { value: "proprietorship", label: "Proprietorship" },
+    { value: "partnership", label: "Partnership" },
+    { value: "private_limited", label: "Private Limited" },
+    { value: "public_limited", label: "Public Limited" },
+    { value: "llp", label: "LLP" },
     { value: "Undertaking", label: "Undertaking" },
     { value: "Government Department", label: "Government Department" },
     { value: "Public", label: "Public" },
@@ -69,33 +75,37 @@ const AddEntity = (props) => {
     // Handle success
     useEffect(() => {
         if (success && entity) {
-            Alert.alert(
-                'Success',
-                'Entity added successfully!',
-                [
-                    {
-                        text: 'OK',
-                        onPress: () => {
-                            dispatch(resetAddEntity());
-                            props.navigation.goBack();
-                        },
-                    },
-                ]
-            );
+            dispatch(showAlert({
+                title: 'Entity Added! 🎉',
+                message: 'Entity has been added successfully.',
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetAddEntity());
+                    props.navigation.reset({
+                        index: 1,
+                        routes: [
+                            { name: 'DrawerNavigation' },
+                            { name: 'AllEntity' }
+                        ]
+                    });
+                }
+            }));
         }
-    }, [success, entity]);
+    }, [success, entity, dispatch, props.navigation]);
 
     // Handle error
     useEffect(() => {
         if (error) {
-            Alert.alert('Error', error, [
-                {
-                    text: 'OK',
-                    onPress: () => dispatch(clearAddEntityError()),
-                },
-            ]);
+            dispatch(showAlert({
+                title: 'Error',
+                message: error,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(clearAddEntityError());
+                }
+            }));
         }
-    }, [error]);
+    }, [error, dispatch]);
 
 
     const handleRegisterAsSelect = (item) => {
@@ -111,49 +121,78 @@ const AddEntity = (props) => {
     const handleSubmit = () => {
         // Validation
         if (!registerAs) {
-            Alert.alert('Validation Error', 'Please select Register As');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please select Register As',
+                type: 'error'
+            }));
             return;
         }
         if (gstin.trim()) {
             // GST validation only if provided
             if (!validateGST(gstin.trim())) {
-                Alert.alert('Validation Error', 'Invalid GST format. Expected format: 22ABCDE1234F1Z5');
+                dispatch(showAlert({
+                    title: 'Validation Error',
+                    message: 'Invalid GST format. Expected format: 22ABCDE1234F1Z5',
+                    type: 'error'
+                }));
                 return;
             }
         }
 
         if (!pan.trim()) {
-            Alert.alert('Validation Error', 'Please enter PAN number');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please enter PAN number',
+                type: 'error'
+            }));
             return;
         }
 
         // PAN validation
         if (!validatePAN(pan.trim())) {
-            Alert.alert('Validation Error', 'Invalid PAN format. Expected format: ABCDE1234F');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Invalid PAN format. Expected format: ABCDE1234F',
+                type: 'error'
+            }));
             return;
         }
 
         if (!entityName.trim()) {
-            Alert.alert('Validation Error', 'Please enter entity name');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please enter entity name',
+                type: 'error'
+            }));
             return;
         }
         if (!entityType) {
-            Alert.alert('Validation Error', 'Please select entity type');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please select entity type',
+                type: 'error'
+            }));
             return;
         }
         if (!address.trim()) {
-            Alert.alert('Validation Error', 'Please enter address');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please enter address',
+                type: 'error'
+            }));
             return;
         }
-        // Email is optional
-        if (email.trim()) {
-            // Email validation only if provided
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            if (!emailRegex.test(email)) {
-                Alert.alert('Validation Error', 'Please enter a valid email');
-                return;
-            }
-        }
+        // if (!email.trim()) {
+        //     Alert.alert('Validation Error', 'Please enter email address');
+        //     return;
+        // }
+        // Email validation
+        // const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        // if (!emailRegex.test(email)) {
+        //     Alert.alert('Validation Error', 'Please enter a valid email');
+        //     return;
+        // }
 
         // Prepare payload
         const payload = {
@@ -184,13 +223,17 @@ const AddEntity = (props) => {
 
                         {/* Register As (Dropdown) */}
                         <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<FeatherIcon name="user-check" size={18} color={COLORS.primary} />} label="Register As" />
+                            <LabelWithIcon
+                                icon={<FeatherIcon name="user-check" size={18} color={COLORS.primary} />}
+                                label="Register As"
+                            />
                             <TouchableOpacity onPress={() => setRegisterAsModalVisible(true)}>
                                 <View pointerEvents="none">
                                     <CustomInput
                                         placeholder="Select Register As"
                                         value={registerAs}
                                         icon={<FeatherIcon name="chevron-down" size={20} color={COLORS.text} />}
+                                        iconPosition="right"
                                     />
                                 </View>
                             </TouchableOpacity>
@@ -198,7 +241,10 @@ const AddEntity = (props) => {
 
                         {/* GSTIN */}
                         <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<FeatherIcon name="file-text" size={18} color={COLORS.success} />} label="GSTIN Number" />
+                            <LabelWithIcon
+                                icon={<FeatherIcon name="file-text" size={18} color={COLORS.success} />}
+                                label="GSTIN Number"
+                            />
                             <CustomInput
                                 placeholder="Enter GSTIN Number (Optional)"
                                 value={gstin}
@@ -213,15 +259,16 @@ const AddEntity = (props) => {
                                 }}
                                 autoCapitalize="characters"
                                 maxLength={15}
+                                errorMessage={gstError}
                             />
-                            {gstError ? (
-                                <Text style={{ ...FONTS.fontXs, color: COLORS.danger, marginTop: 5 }}>{gstError}</Text>
-                            ) : null}
                         </View>
 
                         {/* PAN */}
                         <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<FeatherIcon name="credit-card" size={18} color={COLORS.info} />} label="PAN Number" />
+                            <LabelWithIcon
+                                icon={<FeatherIcon name="credit-card" size={18} color={COLORS.info} />}
+                                label="PAN Number"
+                            />
                             <CustomInput
                                 placeholder="Enter PAN Number"
                                 value={pan}
@@ -236,15 +283,16 @@ const AddEntity = (props) => {
                                 }}
                                 autoCapitalize="characters"
                                 maxLength={10}
+                                errorMessage={panError}
                             />
-                            {panError ? (
-                                <Text style={{ ...FONTS.fontXs, color: COLORS.danger, marginTop: 5 }}>{panError}</Text>
-                            ) : null}
                         </View>
 
                         {/* Name of the Entity */}
                         <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<FeatherIcon name="home" size={18} color={COLORS.warning} />} label="Name of the Entity" />
+                            <LabelWithIcon
+                                icon={<FeatherIcon name="briefcase" size={18} color={COLORS.secondary} />}
+                                label="Name of the Entity"
+                            />
                             <CustomInput
                                 placeholder="Enter Name of the Entity"
                                 value={entityName}
@@ -252,55 +300,50 @@ const AddEntity = (props) => {
                             />
                         </View>
 
-                        {/* Type of the Entity (Dropdown/Modal) */}
+                        {/* Type of the Entity (Dropdown) */}
                         <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<FeatherIcon name="layers" size={18} color={COLORS.info} />} label="Type of the Entity" />
+                            <LabelWithIcon
+                                icon={<FeatherIcon name="layers" size={18} color={COLORS.warning} />}
+                                label="Type of the Entity"
+                            />
                             <TouchableOpacity onPress={() => setEntityTypeModalVisible(true)}>
                                 <View pointerEvents="none">
                                     <CustomInput
                                         placeholder="Select Type of the Entity"
-                                        value={entityType}
+                                        value={entityTypes.find(opt => opt.value === entityType)?.label || entityType}
                                         icon={<FeatherIcon name="chevron-down" size={20} color={COLORS.text} />}
+                                        iconPosition="right"
                                     />
                                 </View>
                             </TouchableOpacity>
                         </View>
 
-                        {/* Address */}
+                        {/* Address — multiline textarea */}
                         <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<FeatherIcon name="map-pin" size={18} color={COLORS.error} />} label="Address" />
-                            <CustomInput
-                                placeholder="Enter Address"
-                                value={address}
-                                onChangeText={setAddress}
-                                multiline={true}
-                                style={{ height: 100, textAlignVertical: 'top' }}
+                            <LabelWithIcon
+                                icon={<FeatherIcon name="map-pin" size={18} color={COLORS.danger} />}
+                                label="Address"
                             />
-                        </View>
-
-                        {/* Email */}
-                        <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<FeatherIcon name="mail" size={18} color={COLORS.primary} />} label="Email Address" />
-                            <CustomInput
-                                placeholder="Enter Email Address (Optional)"
-                                value={email}
-                                onChangeText={setEmail}
-                                keyboardType="email-address"
-                                autoCapitalize="none"
-                            />
+                            <View style={styles.textareaContainer}>
+                                <TextInput
+                                    placeholder="Enter full address..."
+                                    placeholderTextColor={COLORS.label}
+                                    value={address}
+                                    onChangeText={setAddress}
+                                    multiline={true}
+                                    numberOfLines={4}
+                                    textAlignVertical="top"
+                                    style={styles.textarea}
+                                />
+                            </View>
                         </View>
 
                         <View style={{ marginTop: 10 }}>
                             <CustomButton
-                                title={isLoading ? "Saving..." : "Save Entity"}
+                                title="Save Entity"
                                 onPress={handleSubmit}
-                                disabled={isLoading}
+                                isLoading={isLoading}
                             />
-                            {isLoading && (
-                                <View style={{ marginTop: 10, alignItems: 'center' }}>
-                                    <ActivityIndicator size="small" color={COLORS.primary} />
-                                </View>
-                            )}
                         </View>
 
                     </View>
@@ -404,5 +447,25 @@ const AddEntity = (props) => {
         </SafeAreaView>
     );
 };
+
+const styles = StyleSheet.create({
+    textareaContainer: {
+        backgroundColor: '#FAFAFA',
+        borderWidth: 1,
+        borderColor: '#E0E0E0',
+        borderRadius: 12,
+        paddingHorizontal: 15,
+        paddingVertical: 12,
+        minHeight: 110,
+    },
+    textarea: {
+        ...FONTS.font,
+        color: COLORS.title,
+        minHeight: 90,
+        textAlignVertical: 'top',
+        includeFontPadding: false,
+        paddingVertical: 0,
+    },
+});
 
 export default AddEntity;

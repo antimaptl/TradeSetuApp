@@ -1,6 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { Image, StyleSheet, Text, TouchableOpacity, View, Animated } from 'react-native';
 import { COLORS, FONTS, SIZES } from '../../../constants/theme';
 
 import home from '../../../assets/images/icons/home.png';
@@ -11,28 +10,12 @@ import profile from '../../../assets/images/icons/user.png';
 
 const CustomNavigation = ({state,navigation,descriptors}) => {
     
-    const offset = useSharedValue(SIZES.width / 2.5);
-    const icon1 = useSharedValue(0);
-    const icon2 = useSharedValue(0);
-    const icon3 = useSharedValue(10);
-    const icon4 = useSharedValue(0);
-    const icon5 = useSharedValue(0);
-
-    const tabShapeStyle = useAnimatedStyle(() => { 
-        return {
-            transform: [
-                { 
-                    translateX:  offset.value
-                }
-            ],
-        };
-    });
-
-    const tabIcon1Style = useAnimatedStyle(() => { return { transform: [ { translateY:  icon1.value}],};});
-    const tabIcon2Style = useAnimatedStyle(() => { return { transform: [ { translateY:  icon2.value}],};});
-    const tabIcon3Style = useAnimatedStyle(() => { return { transform: [ { translateY:  icon3.value}],};});
-    const tabIcon4Style = useAnimatedStyle(() => { return { transform: [ { translateY:  icon4.value}],};});
-    const tabIcon5Style = useAnimatedStyle(() => { return { transform: [ { translateY:  icon5.value}],};});
+    const offset = React.useRef(new Animated.Value(SIZES.width / 2.5)).current;
+    const icon1 = React.useRef(new Animated.Value(0)).current;
+    const icon2 = React.useRef(new Animated.Value(0)).current;
+    const icon3 = React.useRef(new Animated.Value(10)).current;
+    const icon4 = React.useRef(new Animated.Value(0)).current;
+    const icon5 = React.useRef(new Animated.Value(0)).current;
 
     return (
         <>
@@ -51,7 +34,9 @@ const CustomNavigation = ({state,navigation,descriptors}) => {
                 elevation: 8,
             }}>
                 <Animated.View
-                    style={[tabShapeStyle]}
+                    style={[{
+                        transform: [{ translateX: offset }]
+                    }]}
                 >
                     <View style={{
                         width:SIZES.width / 5,
@@ -95,48 +80,52 @@ const CustomNavigation = ({state,navigation,descriptors}) => {
                             navigation.navigate({ name: route.name, merge: true });
                         }
 
+                        let a = 0;
+                        let target1 = 0, target2 = 0, target3 = 0, target4 = 0, target5 = 0;
+
                         if(route.name == "Home"){
-                            var a =  0;
-                            icon1.value = withSpring(10);
-                            icon2.value = withSpring(0);
-                            icon3.value = withSpring(0);
-                            icon4.value = withSpring(0);
-                            icon5.value = withSpring(0);
-
+                            a = 0;
+                            target1 = 10;
                         }else if(route.name == "Markets"){
-                            var a =  SIZES.width / 5;
-                            icon2.value = withSpring(10);
-                            icon1.value = withSpring(0);
-                            icon3.value = withSpring(0);
-                            icon4.value = withSpring(0);
-                            icon5.value = withSpring(0);
+                            a = SIZES.width / 5;
+                            target2 = 10;
                         }else if(route.name == "Change"){
-                            var a =  SIZES.width / 2.5;
-                            icon3.value = withSpring(10);
-                            icon1.value = withSpring(0);
-                            icon2.value = withSpring(0);
-                            icon4.value = withSpring(0);
-                            icon5.value = withSpring(0);
-                        }
-                        else if(route.name == "Wallet"){
-                            var a =  SIZES.width / 2.5 + SIZES.width / 5;
-                            icon4.value = withSpring(10);
-                            icon1.value = withSpring(0);
-                            icon2.value = withSpring(0);
-                            icon3.value = withSpring(0);
-                            icon5.value = withSpring(0);
-                        }
-                        else if(route.name == "Profile"){
-                            var a =  SIZES.width - SIZES.width / 5;
-                            icon5.value = withSpring(10);
-                            icon1.value = withSpring(0);
-                            icon2.value = withSpring(0);
-                            icon3.value = withSpring(0);
-                            icon4.value = withSpring(0);
+                            a = SIZES.width / 2.5;
+                            target3 = 10;
+                        }else if(route.name == "Wallet"){
+                            a = SIZES.width / 2.5 + SIZES.width / 5;
+                            target4 = 10;
+                        }else if(route.name == "Profile"){
+                            a = SIZES.width - SIZES.width / 5;
+                            target5 = 10;
                         }
 
-                        var b = withSpring(a);
-                        offset.value = b
+                        Animated.parallel([
+                            Animated.spring(offset, {
+                                toValue: a,
+                                useNativeDriver: true,
+                            }),
+                            Animated.spring(icon1, {
+                                toValue: target1,
+                                useNativeDriver: true,
+                            }),
+                            Animated.spring(icon2, {
+                                toValue: target2,
+                                useNativeDriver: true,
+                            }),
+                            Animated.spring(icon3, {
+                                toValue: target3,
+                                useNativeDriver: true,
+                            }),
+                            Animated.spring(icon4, {
+                                toValue: target4,
+                                useNativeDriver: true,
+                            }),
+                            Animated.spring(icon5, {
+                                toValue: target5,
+                                useNativeDriver: true,
+                            }),
+                        ]).start();
 
                     }
 
@@ -147,18 +136,15 @@ const CustomNavigation = ({state,navigation,descriptors}) => {
                                 onPress={onPress}
                             >
                                 <Animated.View
-                                    style={[
-                                        route.name == "Home"?
-                                        tabIcon1Style :
-                                        route.name == "Markets" ?
-                                        tabIcon2Style :
-                                        route.name == "Change"?
-                                        tabIcon3Style :
-                                        route.name == "Wallet"?
-                                        tabIcon4Style :
-                                        route.name == "Profile" &&
-                                        tabIcon5Style 
-                                    ]}
+                                    style={[{
+                                        transform: [{
+                                            translateY: route.name == "Home" ? icon1 :
+                                                        route.name == "Markets" ? icon2 :
+                                                        route.name == "Change" ? icon3 :
+                                                        route.name == "Wallet" ? icon4 :
+                                                        route.name == "Profile" ? icon5 : 0
+                                        }]
+                                    }]}
                                 >
                                     <Image
                                         style={{

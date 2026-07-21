@@ -1,18 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-    SafeAreaView,
-    ScrollView,
-    Text,
-    View,
-    TouchableOpacity,
-    StyleSheet,
-    Platform,
-    PermissionsAndroid,
-    Alert,
-    Image,
-    Modal,
-    FlatList
-} from 'react-native';
+import { ScrollView, Text, View, TouchableOpacity, StyleSheet, Platform, PermissionsAndroid, Alert, Image, Modal, FlatList, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
@@ -21,9 +9,10 @@ import Feather from "react-native-vector-icons/Feather";
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import { useDispatch, useSelector } from 'react-redux';
 import { updateLoadingData, resetLoading } from '../../store/slices/LoadingAndUnloading/loadingSlice';
+import CustomAlert from '../../components/Modal/CustomAlert';
+import { uploadFileToR2 } from '../../services/api/uploadApi';
 
 const AddDocumentsLoading = ({ navigation, route }) => {
-
     // Attempt to get contract from route params
     const { contract } = route.params || {};
 
@@ -41,9 +30,15 @@ const AddDocumentsLoading = ({ navigation, route }) => {
         }
     }, [loadingsList]);
 
+    // Centralized Response Modal States
+    const [responseModalVisible, setResponseModalVisible] = useState(false);
+    const [responseModalSuccess, setResponseModalSuccess] = useState(false);
+    const [responseModalMessage, setResponseModalMessage] = useState('');
+
     // Documents State
     const [selectedDocuments, setSelectedDocuments] = useState([]);
     const [uploadedFiles, setUploadedFiles] = useState([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const removeFile = (index) => {
         const updatedFiles = [...uploadedFiles];
@@ -65,7 +60,7 @@ const AddDocumentsLoading = ({ navigation, route }) => {
         } else {
             setSelectedDocuments([...selectedDocuments, doc]);
         }
-    }
+    };
 
     const requestCameraPermission = async () => {
         if (Platform.OS === 'android') {
@@ -93,6 +88,7 @@ const AddDocumentsLoading = ({ navigation, route }) => {
         const options = {
             mediaType: 'photo',
             quality: 0.8,
+            includeBase64: true, // Essential for Android R2 ArrayBuffer upload
         };
 
         if (method === 'Camera') {
@@ -111,15 +107,14 @@ const AddDocumentsLoading = ({ navigation, route }) => {
                         uri: asset.uri,
                         name: asset.fileName || `${docType}_${Date.now()}.jpg`,
                         size: asset.fileSize,
-                        fileType: asset.type
+                        fileType: asset.type,
+                        base64: asset.base64,
                     }]);
 
                     // Auto-select the checkbox if not selected
                     if (!selectedDocuments.includes(docType)) {
                         setSelectedDocuments(prev => [...prev, docType]);
                     }
-
-                    Alert.alert('Success', `${docType} Captured!`);
                 }
             });
         } else {
@@ -135,15 +130,14 @@ const AddDocumentsLoading = ({ navigation, route }) => {
                         uri: asset.uri,
                         name: asset.fileName || `${docType}_${Date.now()}.jpg`,
                         size: asset.fileSize,
-                        fileType: asset.type
+                        fileType: asset.type,
+                        base64: asset.base64,
                     }]);
 
                     // Auto-select the checkbox if not selected
                     if (!selectedDocuments.includes(docType)) {
                         setSelectedDocuments(prev => [...prev, docType]);
                     }
-
-                    Alert.alert('Success', `${docType} Selected!`);
                 }
             });
         }
@@ -154,24 +148,30 @@ const AddDocumentsLoading = ({ navigation, route }) => {
 
     useEffect(() => {
         if (success) {
-            Alert.alert("Success", "Documents Added Successfully!", [
-                {
-                    text: "OK", onPress: () => {
-                        dispatch(resetLoading());
-                        navigation.goBack();
-                    }
-                }
-            ]);
+            setIsSubmitting(false);
+            setResponseModalSuccess(true);
+            setResponseModalMessage("Documents Added Successfully!");
+            setResponseModalVisible(true);
         }
         if (error) {
-            Alert.alert("Error", typeof error === 'string' ? error : JSON.stringify(error));
-            dispatch(resetLoading());
+            setIsSubmitting(false);
+            setResponseModalSuccess(false);
+            setResponseModalMessage(typeof error === 'string' ? error : (error.message || JSON.stringify(error)));
+            setResponseModalVisible(true);
         }
-    }, [success, error, navigation, dispatch]);
+    }, [success, error]);
 
-    const handleSubmit = () => {
+    const handleCloseResponseModal = () => {
+        setResponseModalVisible(false);
+        dispatch(resetLoading());
+        if (responseModalSuccess) {
+            navigation.goBack();
+        }
+    };
+
+    const handleSubmit = async () => {
         if (!selectedTruck) {
-            alert('Please select a Truck Number');
+            Alert.alert('Required', 'Please select a Truck Number');
             return;
         }
 
@@ -193,17 +193,45 @@ const AddDocumentsLoading = ({ navigation, route }) => {
             truck_no: selectedTruck.truck_no,
         };
 
-        // Add document paths (simulating Web App behavior)
-        uploadedFiles.forEach((doc) => {
-            const fieldName = doc.type.toLowerCase().trim().replace(/ /g, '_').replace(/-/g, '_');
-            // Use a placeholder path similar to Web App logic
-            loadingData[fieldName] = `/uploads/loading/${doc.name}`;
-        });
+        const DOC_FIELD_MAP = {
+            "Quality Report":      { field: "quality_report",     resourceType: "contract_loading_quality_report" },
+            "Mandi NOC":           { field: "mandi_noc",          resourceType: "contract_loading_mandi_noc" },
+            "E-way Bill":          { field: "e_way_bill",         resourceType: "contract_loading_eway_bill" },
+            "Insurance":           { field: "insurance",          resourceType: "contract_loading_insurance" },
+            "Other Documents":     { field: "other_documents",    resourceType: "contract_loading_other_docs" },
+        };
 
-        console.log(`Submitting Documents for Loading ID ${loadingId} (JSON):`, JSON.stringify(loadingData, null, 2));
+        setIsSubmitting(true);
+        try {
+            // Upload each selected file sequentially to Cloudflare R2
+            for (const doc of uploadedFiles) {
+                const config = DOC_FIELD_MAP[doc.type];
+                if (!config) continue;
 
-        dispatch(updateLoadingData({ id: loadingId, data: loadingData }));
-    }
+                console.log(`[R2 Upload] Uploading ${doc.type} document to ${config.resourceType}...`);
+                const fileObj = {
+                    uri: doc.uri,
+                    name: doc.name,
+                    type: doc.fileType || 'image/jpeg',
+                    size: doc.size,
+                    base64: doc.base64,
+                };
+                const uploadedKey = await uploadFileToR2(fileObj, config.resourceType, contract?.id);
+                if (uploadedKey) {
+                    loadingData[config.field] = uploadedKey;
+                }
+            }
+
+            console.log(`Submitting Documents for Loading ID ${loadingId} (JSON):`, JSON.stringify(loadingData, null, 2));
+            dispatch(updateLoadingData({ id: loadingId, data: loadingData }));
+        } catch (err) {
+            console.error("Submitting documents failed:", err);
+            Alert.alert("Submission Failed", err.message || String(err));
+            setIsSubmitting(false);
+        }
+    };
+
+    const showLoader = isSubmitting || loading;
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.backgroundColor }}>
@@ -334,7 +362,7 @@ const AddDocumentsLoading = ({ navigation, route }) => {
                                     <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: isChecked ? '600' : '400', fontSize: 15 }}>{doc}</Text>
                                 </TouchableOpacity>
 
-                                {/* Upload Buttons (Always visible but perhaps visually connected) */}
+                                {/* Upload Buttons */}
                                 <View style={{ flexDirection: 'row', gap: 10, paddingLeft: 32 }}>
                                     <TouchableOpacity
                                         onPress={() => handleUpload(doc, 'Camera')}
@@ -380,11 +408,12 @@ const AddDocumentsLoading = ({ navigation, route }) => {
                     })}
                 </View>
 
-                {/* Submit Button */}
+                {/* Submit Button with Loader & Disable features */}
                 <TouchableOpacity
                     onPress={handleSubmit}
+                    disabled={showLoader}
                     style={{
-                        backgroundColor: COLORS.primary,
+                        backgroundColor: showLoader ? COLORS.borderColor : COLORS.primary,
                         borderRadius: SIZES.radius,
                         paddingVertical: 15,
                         alignItems: 'center',
@@ -398,11 +427,25 @@ const AddDocumentsLoading = ({ navigation, route }) => {
                         elevation: 5,
                     }}
                 >
-                    <Text style={{ ...FONTS.h6, color: COLORS.white }}>Submit Documents</Text>
-                    <Feather name="check-circle" size={20} color={COLORS.white} />
+                    {showLoader ? (
+                        <ActivityIndicator size="small" color={COLORS.white} />
+                    ) : (
+                        <>
+                            <Text style={{ ...FONTS.h6, color: COLORS.white }}>Submit Documents</Text>
+                            <Feather name="check-circle" size={20} color={COLORS.white} />
+                        </>
+                    )}
                 </TouchableOpacity>
 
             </ScrollView>
+
+            {/* Centralized Response Modal */}
+            <CustomAlert
+                visible={responseModalVisible}
+                isSuccess={responseModalSuccess}
+                message={responseModalMessage}
+                onClose={handleCloseResponseModal}
+            />
         </SafeAreaView>
     );
 };
@@ -436,6 +479,6 @@ const styles = StyleSheet.create({
         borderRadius: 8,
         backgroundColor: COLORS.white
     }
-})
+});
 
 export default AddDocumentsLoading;

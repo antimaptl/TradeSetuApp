@@ -8,7 +8,7 @@ export const searchContractForAmendmentApi = async (searchParams) => {
     return await axiosInstance.get(`${CONTRACT_ENDPOINTS.SEARCH}?${query}`);
 };
 
-export const amendContractApi = async ({ id, data }) => {
-    return await axiosInstance.put(CONTRACT_ENDPOINTS.AMEND(id), data);
+export const amendContractApi = async (amendData) => {
+    return await axiosInstance.post('/contract-amendment/submit', amendData);
 };
 

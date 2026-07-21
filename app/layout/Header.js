@@ -1,10 +1,11 @@
 import React from 'react';
-import { Image, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { COLORS, FONTS, IMAGES } from '../constants/theme';
 import { IconButton } from "@react-native-material/core";
 import FeatherIcon from "react-native-vector-icons/Feather";
 import MaterialIcons from "react-native-vector-icons/MaterialIcons";
 import { useNavigation } from '@react-navigation/native';
+import UserAvatar from '../components/UserAvatar';
 
 const Header = (props) => {
 
@@ -23,10 +24,13 @@ const Header = (props) => {
                     }}
                 >
                     <TouchableOpacity
-                        onPress={() => navigation.openDrawer()}
+                        onPress={() => {
+                            navigation.openDrawer();
+                        }}
                         style={{
-                            height: 50,
-                            width: 50,
+                            height: 45,
+                            width: 45,
+                            alignItems: 'center',
                             justifyContent: 'center',
                         }}
                     >
@@ -35,15 +39,17 @@ const Header = (props) => {
                     <Text style={{ ...FONTS.h4, flex: 1, textAlign: 'center' }}>{props.title}</Text>
                     <TouchableOpacity
                         onPress={() => {
-                            navigation.navigate('Profile');
-                        }}>
-                        <Image
-                            style={{
-                                height: 50,
-                                width: 50,
-                                borderRadius: 25,
-                            }}
-                            source={IMAGES.user}
+                            navigation.navigate('DrawerNavigation', { screen: 'Account' });
+                        }}
+                        style={{
+                            height: 45,
+                            width: 45,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}
+                    >
+                        <UserAvatar
+                            size={35}
                         />
                     </TouchableOpacity>
                 </View>

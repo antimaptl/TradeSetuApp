@@ -19,3 +19,15 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+allprojects {
+    tasks.configureEach { task ->
+        if (task.name.contains("buildCMake") || 
+            task.name.contains("prefab") ||
+            task.name.contains("NativeLibs") ||
+            task.class.name.contains("ExternalNativeBuildTask") || 
+            task.class.name.contains("CmakeBuildTask") ||
+            task.class.name.contains("Prefab")) {
+            task.doNotTrackState("Avoid snapshot error for libc++_shared.so")
+        }
+    }
+}

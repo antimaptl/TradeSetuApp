@@ -1,13 +1,17 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { SafeAreaView, ScrollView, Text, View, TouchableOpacity, Modal, TouchableWithoutFeedback, Animated, Dimensions, Easing, Alert, ActivityIndicator, RefreshControl, TextInput } from 'react-native';
+import { ScrollView, Text, View, TouchableOpacity, Modal, TouchableWithoutFeedback, Animated, Dimensions, Easing, Alert, ActivityIndicator, RefreshControl, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import Feather from 'react-native-vector-icons/Feather';
 import { useDispatch, useSelector } from 'react-redux';
+import ConfirmModal from '../../components/Modal/ConfirmModal';
 import { getAllUsersRequest, deleteUserRequest, clearAllUserError, updateUserRequest, clearAllUserMessage } from '../../store/slices/user/allUser';
+import { showAlert } from '../../store/slices/alert/alertSlice';
+import FloatingButton from '../../components/Button/FloatingButton';
 
 const { width } = Dimensions.get('window');
 
@@ -120,70 +124,9 @@ const AllUser = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [editFormData, setEditFormData] = useState(null);
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [deleteUserId, setDeleteUserId] = useState(null);
     const slideAnim = useRef(new Animated.Value(width)).current;
-
-    // Fetch users on mount
-    useEffect(() => {
-        dispatch(getAllUsersRequest());
-    }, []);
-
-    // Handle success message
-    useEffect(() => {
-        if (message) {
-            Alert.alert('Success', message, [
-                {
-                    text: 'OK',
-                    onPress: () => dispatch(clearAllUserMessage()),
-                },
-            ]);
-        }
-    }, [message]);
-
-    // Handle error
-    useEffect(() => {
-        if (error) {
-            Alert.alert('Error', error, [
-                {
-                    text: 'OK',
-                    onPress: () => dispatch(clearAllUserError()),
-                },
-            ]);
-        }
-    }, [error]);
-
-    // Refresh handler
-    const onRefresh = () => {
-        setRefreshing(true);
-        dispatch(getAllUsersRequest());
-        setTimeout(() => setRefreshing(false), 1000);
-    };
-
-    // Delete handler
-    const handleDelete = (userId) => {
-        if (!userId) {
-            Alert.alert('Error', 'Invalid user ID');
-            return;
-        }
-
-        Alert.alert(
-            'Delete User',
-            'Are you sure you want to delete this user?',
-            [
-                {
-                    text: 'Cancel',
-                    style: 'cancel',
-                },
-                {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: () => {
-                        dispatch(deleteUserRequest(userId));
-                        closeModal();
-                    },
-                },
-            ]
-        );
-    };
 
     const openModal = (item) => {
         setSelectedItem(item);
@@ -209,6 +152,63 @@ const AllUser = () => {
             setIsEditing(false);
             setEditFormData(null);
         });
+    };
+
+    // Fetch users on mount
+    useEffect(() => {
+        dispatch(getAllUsersRequest());
+    }, [dispatch]);
+
+    // Handle success message
+    useEffect(() => {
+        if (message) {
+            dispatch(showAlert({
+                title: 'Success',
+                message: message,
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(clearAllUserMessage());
+                    closeModal();
+                }
+            }));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [message, dispatch]);
+
+    // Handle error
+    useEffect(() => {
+        if (error) {
+            dispatch(showAlert({
+                title: 'Error',
+                message: error,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(clearAllUserError());
+                }
+            }));
+        }
+    }, [error, dispatch]);
+
+    // Refresh handler
+    const onRefresh = () => {
+        setRefreshing(true);
+        dispatch(getAllUsersRequest());
+        setTimeout(() => setRefreshing(false), 1000);
+    };
+
+    // Delete handler
+    const handleDelete = (userId) => {
+        if (!userId) {
+            dispatch(showAlert({
+                title: 'Error',
+                message: 'Invalid user ID',
+                type: 'error',
+            }));
+            return;
+        }
+
+        setDeleteUserId(userId);
+        setShowDeleteModal(true);
     };
 
     const handleEdit = () => {
@@ -343,36 +343,7 @@ const AllUser = () => {
                 </ScrollView>
             )}
 
-            <View style={{ position: 'absolute', bottom: 30, right: 30 }}>
-                <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={() => navigation.navigate('AddUser')}
-                    style={{
-                        height: 70,
-                        width: 70,
-                        backgroundColor: COLORS.primary,
-                        borderRadius: 20,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        shadowColor: COLORS.primary,
-                        shadowOffset: { width: 0, height: 10 },
-                        shadowOpacity: 0.5,
-                        shadowRadius: 10,
-                        elevation: 10,
-                    }}
-                >
-                    <View style={{
-                        height: 38,
-                        width: 38,
-                        backgroundColor: COLORS.white,
-                        borderRadius: 12,
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                    }}>
-                        <Feather name="plus" size={24} color={COLORS.primary} />
-                    </View>
-                </TouchableOpacity>
-            </View>
+            <FloatingButton onPress={() => navigation.navigate('AddUser')} />
 
             <Modal
                 animationType="fade"
@@ -610,6 +581,25 @@ const AllUser = () => {
                     </Animated.View>
                 </View>
             </Modal>
+
+            <ConfirmModal
+                visible={showDeleteModal}
+                status="delete"
+                title="Delete User"
+                message="Are you sure you want to delete this user? This action cannot be undone."
+                confirmText="Delete"
+                cancelText="Cancel"
+                onCancel={() => {
+                    setShowDeleteModal(false);
+                    setDeleteUserId(null);
+                }}
+                onConfirm={() => {
+                    dispatch(deleteUserRequest(deleteUserId));
+                    setShowDeleteModal(false);
+                    setDeleteUserId(null);
+                    closeModal();
+                }}
+            />
         </SafeAreaView>
     );
 };

@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, ScrollView, Text, View, TouchableOpacity, Modal, FlatList, TouchableWithoutFeedback, Alert } from 'react-native';
+import { ScrollView, Text, View, TouchableOpacity, Modal, FlatList, TouchableWithoutFeedback } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
@@ -10,6 +11,7 @@ import CustomButton from '../../components/CustomButton';
 import FeatherIcon from "react-native-vector-icons/Feather";
 import { getGenericCommodityListRequest } from '../../store/slices/commodity/genericCommodity/genericCommoditySlice';
 import { addCommodityRequest, resetAddCommodity } from '../../store/slices/commodity/addCommodity/addCommoditySlice';
+import { showAlert } from '../../store/slices/alert/alertSlice';
 
 const LabelWithIcon = ({ icon, label }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
@@ -39,21 +41,39 @@ const AddCommodity = (props) => {
 
     useEffect(() => {
         if (success) {
-            Alert.alert('Success', 'Commodity added successfully!');
-            dispatch(resetAddCommodity());
-            // Clear form
-            setCommodityName('');
-            setSubcategory('');
-            setVariety('');
-            // Navigate back
-            props.navigation.goBack();
+            dispatch(showAlert({
+                title: 'Success',
+                message: 'Commodity added successfully!🎉',
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetAddCommodity());
+                    // Clear form
+                    setCommodityName('');
+                    setSubcategory('');
+                    setVariety('');
+                    // Navigate to all commodities
+                    props.navigation.reset({
+                        index: 1,
+                        routes: [
+                            { name: 'DrawerNavigation' },
+                            { name: 'AllCommodity' }
+                        ]
+                    });
+                }
+            }));
         }
     }, [success, dispatch, props.navigation]);
 
     useEffect(() => {
         if (error) {
-            Alert.alert('Error', error);
-            dispatch(resetAddCommodity());
+            dispatch(showAlert({
+                title: 'Error',
+                message: error,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(resetAddCommodity());
+                }
+            }));
         }
     }, [error, dispatch]);
 
@@ -69,15 +89,27 @@ const AddCommodity = (props) => {
     const handleSaveCommodity = () => {
         // Validate fields
         if (!commodityName.trim()) {
-            Alert.alert('Validation Error', 'Please select a commodity');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please select a commodity',
+                type: 'error'
+            }));
             return;
         }
         if (!subcategory.trim()) {
-            Alert.alert('Validation Error', 'Please enter subcategory');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please enter subcategory',
+                type: 'error'
+            }));
             return;
         }
         if (!variety.trim()) {
-            Alert.alert('Validation Error', 'Please enter variety');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please enter variety',
+                type: 'error'
+            }));
             return;
         }
 
@@ -127,7 +159,7 @@ const AddCommodity = (props) => {
 
                         {/* Variety */}
                         <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<FeatherIcon name="tag" size={18} color={COLORS.success} />} label="Variety" />
+                            <LabelWithIcon icon={<FeatherIcon name="tag" size={18} color={COLORS.success} />} label=" Jins / Variety" />
                             <CustomInput
                                 placeholder="Enter Variety"
                                 value={variety}
@@ -137,9 +169,9 @@ const AddCommodity = (props) => {
 
                         <View style={{ marginTop: 10 }}>
                             <CustomButton
-                                title={isLoading ? "Saving..." : "Save Commodity"}
+                                title="Save Commodity"
                                 onPress={handleSaveCommodity}
-                                disabled={isLoading}
+                                isLoading={isLoading}
                             />
                         </View>
 

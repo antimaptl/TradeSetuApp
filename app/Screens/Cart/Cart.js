@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, SafeAreaView, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Image, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import CheckoutItem from '../../components/CheckoutItem';
 import { COLORS, FONTS, IMAGES } from '../../constants/theme';
@@ -10,6 +11,7 @@ import pic3 from '../../assets/images/product/pic3.jpg';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import CustomButton from '../../components/CustomButton';
 import Divider from '../../components/Dividers/Divider';
+import UserAvatar from '../../components/UserAvatar';
 
 const CheckoutData = [
     {
@@ -63,14 +65,11 @@ const Cart = ({navigation}) => {
                     borderColor:COLORS.borderColor,
                 }}
             >
-                <Image
+                <UserAvatar
+                    size={35}
                     style={{
-                        height:35,
-                        width:35,
-                        borderRadius:20,
                         marginRight:10,
                     }}
-                    source={IMAGES.user}
                 />
                 <Text style={{...FONTS.fontSm,...FONTS.fontBold,color:COLORS.title,flex:1}}>Deliver to Yatin</Text>
                 <TouchableOpacity

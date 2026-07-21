@@ -14,6 +14,14 @@ export const getAllContractsApi = () => {
 };
 
 /**
+ * Get all contracts with invoices loading
+ * @returns {Promise} Response with array of contracts
+ */
+export const getContractsForLoadingApi = () => {
+  return axiosInstance.get(CONTRACT_ENDPOINTS.GET_ALL_CONTRACTS_WITH_INVOICES_LOADING);
+};
+
+/**
  * Update contract
  * @param {String} id - Contract ID
  * @param {Object} contractData - Updated contract data

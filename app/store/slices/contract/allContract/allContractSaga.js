@@ -3,6 +3,9 @@ import {
   getAllContractsRequest,
   getAllContractsSuccess,
   getAllContractsFailure,
+  getContractsForLoadingRequest,
+  getContractsForLoadingSuccess,
+  getContractsForLoadingFailure,
   updateContractRequest,
   updateContractSuccess,
   updateContractFailure,
@@ -13,7 +16,7 @@ import {
   cancelContractSuccess,
   cancelContractFailure,
 } from './allContractSlice';
-import { getAllContractsApi, updateContractApi, deleteContractApi, cancelContractApi } from '../../../../services/api/contract/allContract';
+import { getAllContractsApi, getContractsForLoadingApi, updateContractApi, deleteContractApi, cancelContractApi } from '../../../../services/api/contract/allContract';
 
 /**
  * Get All Contracts Saga
@@ -32,6 +35,25 @@ function* getAllContractsSaga() {
     console.error('Get All Contracts API Error:', error.response?.data || error.message);
     const errorMessage = error.response?.data?.message || error.message || 'Failed to fetch contracts';
     yield put(getAllContractsFailure(errorMessage));
+  }
+}
+
+/**
+ * Get All Contracts For Loading Saga
+ */
+function* getContractsForLoadingSaga() {
+  try {
+    const response = yield call(getContractsForLoadingApi);
+
+    console.log('Get All Contracts For Loading API Response:', JSON.stringify(response.data, null, 2));
+
+    const contracts = response.data.contracts || response.data || [];
+
+    yield put(getContractsForLoadingSuccess(contracts));
+  } catch (error) {
+    console.error('Get All Contracts For Loading API Error:', error.response?.data || error.message);
+    const errorMessage = error.response?.data?.message || error.message || 'Failed to fetch contracts for loading';
+    yield put(getContractsForLoadingFailure(errorMessage));
   }
 }
 
@@ -75,6 +97,8 @@ function* deleteContractSaga(action) {
   }
 }
 
+
+
 /**
  * Cancel Contract Saga
  * Handles cancelling a contract
@@ -82,11 +106,7 @@ function* deleteContractSaga(action) {
 function* cancelContractSaga(action) {
   try {
     const payload = action.payload;
-    // Support both direct ID (legacy) and object with { id, data }
-    const id = (typeof payload === 'object' && payload.id) ? payload.id : payload;
-    const data = (typeof payload === 'object' && payload.data) ? payload.data : {};
-
-    const response = yield call(cancelContractApi, id, data);
+    const response = yield call(cancelContractApi, payload);
 
     console.log('Cancel Contract API Response:', JSON.stringify(response.data, null, 2));
 
@@ -105,6 +125,7 @@ function* cancelContractSaga(action) {
  */
 export default function* allContractRootSaga() {
   yield takeLatest(getAllContractsRequest.type, getAllContractsSaga);
+  yield takeLatest(getContractsForLoadingRequest.type, getContractsForLoadingSaga);
   yield takeLatest(updateContractRequest.type, updateContractSaga);
   yield takeLatest(deleteContractRequest.type, deleteContractSaga);
   yield takeLatest(cancelContractRequest.type, cancelContractSaga);

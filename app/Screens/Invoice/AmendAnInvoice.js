@@ -1,43 +1,28 @@
 import React, { useState, useRef, useEffect } from 'react';
-import {
-    SafeAreaView,
-    ScrollView,
-    Text,
-    View,
-    TouchableOpacity,
-    Modal,
-    FlatList,
-    StyleSheet,
-    TouchableWithoutFeedback,
-    Animated,
-    Dimensions,
-    Easing,
-    TextInput,
-    Platform,
-    Alert,
-    ActivityIndicator,
-    RefreshControl,
-    Image
-} from 'react-native';
+import { ScrollView, Text, View, TouchableOpacity, Modal, FlatList, StyleSheet, TouchableWithoutFeedback, Animated, Dimensions, Easing, TextInput, Platform, Alert, ActivityIndicator, RefreshControl, Image, PermissionsAndroid } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
-import { launchImageLibrary } from 'react-native-image-picker';
+import { launchImageLibrary, launchCamera } from 'react-native-image-picker';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import CustomInput from '../../components/Input/CustomInput';
-import ContractSearchForm from '../../components/ContractSearchForm';
+import AdvanceFilter from '../../components/Filter/AdvanceFilter';
+import CustomAlert from '../../components/Modal/CustomAlert';
+import ConfirmModal from '../../components/Modal/ConfirmModal';
+
 import Feather from "react-native-vector-icons/Feather";
 import FeatherIcon from "react-native-vector-icons/Feather";
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
-import { 
-    searchContractsRequest, 
-    clearSearchResults 
+import {
+    searchContractsRequest,
+    clearSearchResults
 } from '../../store/slices/invoice/sendNewInvoice/sendNewInvoiceSlice';
-import { 
-    amendInvoiceRequest, 
-    resetAmendInvoice 
+import {
+    amendInvoiceRequest,
+    resetAmendInvoice
 } from '../../store/slices/invoice/amendInvoice/amendInvoiceSlice';
 import { getAllContractsWithInvoicesApi } from '../../services/api/invoice/sendNewInvoiceDetails/sendNewInvoiceDetailsApi';
 
@@ -46,7 +31,7 @@ const { width } = Dimensions.get('window');
 const AmendAnInvoice = () => {
     const dispatch = useDispatch();
     const navigation = useNavigation();
-    
+
     // Redux state
     const { contracts, loading: searchLoading } = useSelector((state) => state.sendNewInvoice);
     const { loading: amendLoading, success: amendSuccess, error: amendError } = useSelector((state) => state.amendInvoice);
@@ -56,24 +41,58 @@ const AmendAnInvoice = () => {
     const [selectedContract, setSelectedContract] = useState(null);
     const [selectedInvoiceId, setSelectedInvoiceId] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [contractNo, setContractNo] = useState('');
     const [searchParams, setSearchParams] = useState({});
     const [allContractsWithInvoices, setAllContractsWithInvoices] = useState([]);
     const [loadingContracts, setLoadingContracts] = useState(false);
 
-    // --- Amend Form State ---
-    const [invoiceType, setInvoiceType] = useState('Proforma Invoice');
+    // Form State
     const [amendInvoiceNo, setAmendInvoiceNo] = useState('');
     const [amendInvoiceAmount, setAmendInvoiceAmount] = useState('');
     const [amendInvoiceDate, setAmendInvoiceDate] = useState('');
     const [amendPaymentDueDate, setAmendPaymentDueDate] = useState('');
+    const [invoiceType, setInvoiceType] = useState('Proforma Invoice');
     const [uploadedImage, setUploadedImage] = useState(null);
 
-    // --- Date Picker State ---
+    // Date Picker State
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [activeDateField, setActiveDateField] = useState('');
     const [pickerDate, setPickerDate] = useState(new Date());
 
-    // Amend Modal Animation
+    // Dialog & Advanced Filter States
+    const [showConfirmModal, setShowConfirmModal] = useState(false);
+    const [showAdvanced, setShowAdvanced] = useState(false);
+    const [customAlert, setCustomAlert] = useState({
+        visible: false,
+        title: '',
+        message: '',
+        type: 'info',
+        onConfirm: null
+    });
+
+    // Image Picker Modal State & Animation
+    const [imagePickerModal, setImagePickerModal] = useState(false);
+    const { width: screenWidth } = Dimensions.get('window');
+    const imagePickerAnim = useRef(new Animated.Value(screenWidth)).current;
+
+    useEffect(() => {
+        if (imagePickerModal) {
+            Animated.spring(imagePickerAnim, {
+                toValue: 0,
+                friction: 8,
+                tension: 50,
+                useNativeDriver: true,
+            }).start();
+        } else {
+            Animated.timing(imagePickerAnim, {
+                toValue: screenWidth,
+                duration: 250,
+                useNativeDriver: true,
+            }).start();
+        }
+    }, [imagePickerModal, imagePickerAnim, screenWidth]);
+
+    // Slide Animation
     const slideAnim = useRef(new Animated.Value(width)).current;
 
     // Fetch all contracts with invoices on mount
@@ -104,50 +123,97 @@ const AmendAnInvoice = () => {
         };
 
         fetchContractsWithInvoices();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dispatch]);
 
     // Handle amend invoice success/error
     useEffect(() => {
         if (amendSuccess) {
-            Alert.alert(
-                'Success',
-                'Invoice amended successfully!',
-                [
-                    {
-                        text: 'OK',
-                        onPress: () => {
-                            dispatch(resetAmendInvoice());
-                            setIsEditing(false);
-                            handleRefresh();
-                        }
-                    }
-                ]
-            );
+            setCustomAlert({
+                visible: true,
+                title: 'Success',
+                message: 'Invoice amended successfully!',
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetAmendInvoice());
+                    setIsEditing(false);
+                    handleRefresh();
+                }
+            });
         }
 
         if (amendError) {
-            Alert.alert('Error', amendError);
-            dispatch(resetAmendInvoice());
+            setCustomAlert({
+                visible: true,
+                title: 'Error',
+                message: amendError,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(resetAmendInvoice());
+                }
+            });
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [amendSuccess, amendError, dispatch]);
 
     // --- Handlers ---
-    const handleSearch = (params) => {
+    const handleSearch = () => {
+        console.log('[UI] handleSearch contractNo:', contractNo);
+        if (!contractNo.trim()) {
+            console.log('[UI] handleSearch: Empty contractNo, clearing search results and reloading default contracts');
+            setSearchParams({});
+            dispatch(clearSearchResults());
+            const activeContracts = allContractsWithInvoices
+                .filter(contract => contract.status === 'active' || contract.status === 'Active')
+                .slice(0, 10);
+            if (activeContracts.length > 0) {
+                dispatch({
+                    type: 'sendNewInvoice/searchContractsSuccess',
+                    payload: activeContracts
+                });
+            }
+            return;
+        }
+        const params = { contract_number: contractNo.trim() };
+        console.log('[UI] handleSearch: Dispatching searchContractsRequest with params:', params);
         setSearchParams(params);
         dispatch(searchContractsRequest(params));
     };
 
     const handleClear = () => {
+        console.log('[UI] handleClear');
+        setContractNo('');
         setSearchParams({});
         dispatch(clearSearchResults());
+        const activeContracts = allContractsWithInvoices
+            .filter(contract => contract.status === 'active' || contract.status === 'Active')
+            .slice(0, 10);
+        if (activeContracts.length > 0) {
+            dispatch({
+                type: 'sendNewInvoice/searchContractsSuccess',
+                payload: activeContracts
+            });
+        }
     };
 
     const handleRefresh = () => {
-        if (Object.keys(searchParams).length > 0) {
-            setRefreshing(true);
-            dispatch(searchContractsRequest(searchParams));
-            setTimeout(() => setRefreshing(false), 1000);
+        console.log('[UI] handleRefresh contractNo:', contractNo);
+        setRefreshing(true);
+        if (contractNo.trim()) {
+            dispatch(searchContractsRequest({ contract_number: contractNo.trim() }));
+        } else {
+            dispatch(clearSearchResults());
+            const activeContracts = allContractsWithInvoices
+                .filter(contract => contract.status === 'active' || contract.status === 'Active')
+                .slice(0, 10);
+            if (activeContracts.length > 0) {
+                dispatch({
+                    type: 'sendNewInvoice/searchContractsSuccess',
+                    payload: activeContracts
+                });
+            }
         }
+        setTimeout(() => setRefreshing(false), 1000);
     };
 
     const handleOpenAmendModal = (contract) => {
@@ -191,40 +257,42 @@ const AmendAnInvoice = () => {
         });
     };
 
+    const confirmUpdateInvoice = () => {
+        setShowConfirmModal(false);
+        const invoiceData = {
+            invoice_no: amendInvoiceNo,
+            invoiced_amount: parseFloat(amendInvoiceAmount),
+            invoice_date: amendInvoiceDate,
+            payment_due_date: amendPaymentDueDate,
+            type_of_invoice: invoiceType,
+        };
+        dispatch(amendInvoiceRequest({ invoiceId: selectedInvoiceId, invoiceData }));
+    };
+
     const handleUpdateInvoice = () => {
         if (!selectedInvoiceId) {
-            Alert.alert('Error', 'Please select an invoice to amend');
+            setCustomAlert({
+                visible: true,
+                title: 'Error',
+                message: 'Please select an invoice to amend',
+                type: 'error',
+                onConfirm: null
+            });
             return;
         }
 
         if (!amendInvoiceNo || !amendInvoiceAmount || !amendInvoiceDate || !amendPaymentDueDate) {
-            Alert.alert('Error', 'Please fill all required fields');
+            setCustomAlert({
+                visible: true,
+                title: 'Error',
+                message: 'Please fill all required fields',
+                type: 'error',
+                onConfirm: null
+            });
             return;
         }
 
-        Alert.alert(
-            'Confirm Amendment',
-            'Are you sure you want to amend this invoice?',
-            [
-                {
-                    text: 'No',
-                    style: 'cancel'
-                },
-                {
-                    text: 'Yes',
-                    onPress: () => {
-                        const invoiceData = {
-                            invoice_no: amendInvoiceNo,
-                            invoiced_amount: parseFloat(amendInvoiceAmount),
-                            invoice_date: amendInvoiceDate,
-                            payment_due_date: amendPaymentDueDate,
-                            type_of_invoice: invoiceType,
-                        };
-                        dispatch(amendInvoiceRequest({ invoiceId: selectedInvoiceId, invoiceData }));
-                    }
-                }
-            ]
-        );
+        setShowConfirmModal(true);
     };
 
     const openDatePicker = (field) => {
@@ -256,18 +324,62 @@ const AmendAnInvoice = () => {
         }
     };
 
-    const handleUpload = () => {
+    const handleCloseAlert = () => {
+        const confirmCallback = customAlert.onConfirm;
+        setCustomAlert(prev => ({ ...prev, visible: false }));
+        if (confirmCallback) {
+            confirmCallback();
+        }
+    };
+
+    const requestCameraPermission = async () => {
+        if (Platform.OS === 'android') {
+            try {
+                const granted = await PermissionsAndroid.request(
+                    PermissionsAndroid.PERMISSIONS.CAMERA,
+                    {
+                        title: "Camera Permission",
+                        message: "App needs access to your camera to capture document images.",
+                        buttonNeutral: "Ask Me Later",
+                        buttonNegative: "Cancel",
+                        buttonPositive: "OK"
+                    }
+                );
+                return granted === PermissionsAndroid.RESULTS.GRANTED;
+            } catch (err) {
+                console.warn(err);
+                return false;
+            }
+        }
+        return true;
+    };
+
+    const handleUpload = async (method) => {
         let options = {
             mediaType: 'photo',
             maxWidth: 1024,
             maxHeight: 1024,
             quality: 1,
         };
-        launchImageLibrary(options, (response) => {
-            if (!response.didCancel && response.assets && response.assets.length > 0) {
-                setUploadedImage(response.assets[0].uri);
-            }
-        });
+
+        setImagePickerModal(false);
+
+        if (method === 'Camera') {
+            const hasPermission = await requestCameraPermission();
+            if (!hasPermission) return;
+
+            launchCamera(options, (response) => {
+                if (!response.didCancel && response.assets && response.assets.length > 0) {
+                    setUploadedImage(response.assets[0].uri);
+                }
+            });
+        } else {
+            launchImageLibrary(options, (response) => {
+                if (!response.didCancel && response.assets && response.assets.length > 0) {
+                    setUploadedImage(response.assets[0].uri);
+                }
+            });
+        }
     };
 
     const removeImage = () => {
@@ -305,27 +417,35 @@ const AmendAnInvoice = () => {
             >
                 {/* Header */}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                    <View style={{ flex: 1 }}>
-                        <Text style={{ ...FONTS.h6, color: COLORS.primary, marginBottom: 4 }}>
+                    <View style={{ flex: 1, marginRight: 10 }}>
+                        <Text style={{ ...FONTS.h6, color: COLORS.primary, marginBottom: 4 }} numberOfLines={1}>
                             {data.contract_number || `Contract #${data.id}`}
                         </Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                            <Text style={{ ...FONTS.fontSm, color: COLORS.text }}>{data.seller_name}</Text>
-                            <FeatherIcon name="arrow-right" size={14} color={COLORS.text} />
-                            <Text style={{ ...FONTS.fontSm, color: COLORS.text }}>{data.buyer_name}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                            <Text style={{ ...FONTS.fontSm, color: COLORS.text }} numberOfLines={1}>{data.seller_name}</Text>
+                            <FeatherIcon name="arrow-right" size={12} color={COLORS.text} style={{ marginHorizontal: 4 }} />
+                            <Text style={{ ...FONTS.fontSm, color: COLORS.text }} numberOfLines={1}>{data.buyer_name}</Text>
                         </View>
                     </View>
                     <View style={{
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 20,
-                        backgroundColor: data.status === 'active' || data.status === 'Active' ? '#E6F7ED' : '#FFF7E6'
+                        paddingHorizontal: 8,
+                        paddingVertical: 4,
+                        borderRadius: 12,
+                        backgroundColor: (data.status || '').toLowerCase() === 'active' ? '#E6F7ED' : '#FFF7E6',
+                        maxWidth: '50%',
+                        alignItems: 'center',
+                        justifyContent: 'center'
                     }}>
-                        <Text style={{
-                            ...FONTS.fontXs,
-                            fontWeight: 'bold',
-                            color: data.status === 'active' || data.status === 'Active' ? COLORS.success : '#FFB020'
-                        }}>
+                        <Text
+                            style={{
+                                ...FONTS.fontXs,
+                                fontSize: 10,
+                                fontWeight: 'bold',
+                                color: (data.status || '').toLowerCase() === 'active' ? COLORS.success : '#FFB020'
+                            }}
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
+                        >
                             {(data.status || 'N/A').toUpperCase()}
                         </Text>
                     </View>
@@ -334,20 +454,36 @@ const AmendAnInvoice = () => {
                 <View style={{ height: 1, backgroundColor: COLORS.borderColor, marginBottom: 12 }} />
 
                 {/* Details */}
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15 }}>
-                    <View>
-                        <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Commodity</Text>
-                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }}>{data.commodity_name || 'N/A'}</Text>
-                    </View>
-                    <View style={{ alignItems: 'center' }}>
-                        <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Delivery Period</Text>
-                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.title }}>{deliveryPeriod}</Text>
-                    </View>
-                    <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Invoices</Text>
-                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }}>{invoices.length}</Text>
-                    </View>
-                </View>
+                {(() => {
+                    const commodities = data.commodityDetails || data.commodity_details || [];
+                    const firstCommodity = commodities[0] || {};
+                    const extraCommodities = commodities.length > 1 ? ` +${commodities.length - 1}` : '';
+                    
+                    const baseCommodity = firstCommodity.commodity_name || firstCommodity.commodityName || data.commodity_name || data.commodity || 'N/A';
+                    const commodityName = `${baseCommodity}${extraCommodities}`;
+                    const quantityStr = firstCommodity.quantity ? `${firstCommodity.quantity} ${firstCommodity.quantity_unit || ''}` : 'N/A';
+                    const priceStr = firstCommodity.price ? `₹${firstCommodity.price}/${firstCommodity.price_unit || ''}` : 'N/A';
+
+                    return (
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15, backgroundColor: '#f8fafc', padding: 12, borderRadius: 8 }}>
+                            <View style={{ flex: 1.5, marginRight: 8 }}>
+                                <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Commodity</Text>
+                                <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.title }} numberOfLines={1}>{commodityName}</Text>
+                                <Text style={{ ...FONTS.fontSm, color: COLORS.text, marginTop: 2 }} numberOfLines={1}>{quantityStr}</Text>
+                            </View>
+                            <View style={{ flex: 1.2, alignItems: 'center', marginRight: 8 }}>
+                                <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Price</Text>
+                                <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.title }} numberOfLines={1}>{priceStr}</Text>
+                            </View>
+                            <View style={{ flex: 0.8, alignItems: 'flex-end' }}>
+                                <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Invoices</Text>
+                                <View style={{ backgroundColor: '#E3F2FD', paddingHorizontal: 10, paddingVertical: 2, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
+                                    <Text style={{ ...FONTS.font, fontWeight: '700', color: '#1976D2' }}>{invoices.length}</Text>
+                                </View>
+                            </View>
+                        </View>
+                    );
+                })()}
 
                 {/* Actions */}
                 <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -361,12 +497,12 @@ const AmendAnInvoice = () => {
                             paddingVertical: 10,
                             borderRadius: SIZES.radius,
                             borderWidth: 1,
-                            borderColor: COLORS.primary,
+                            borderColor: COLORS.secondary,
                             gap: 6
                         }}
                     >
-                        <FeatherIcon name="eye" size={16} color={COLORS.primary} />
-                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.primary }}>View</Text>
+                        <FeatherIcon name="eye" size={16} color={COLORS.secondary} />
+                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.secondary }}>View</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                         onPress={() => handleOpenAmendModal(data)}
@@ -378,13 +514,12 @@ const AmendAnInvoice = () => {
                             justifyContent: 'center',
                             paddingVertical: 10,
                             borderRadius: SIZES.radius,
-                            backgroundColor: hasInvoices ? COLORS.secondary : COLORS.borderColor,
-                            gap: 6,
-                            opacity: hasInvoices ? 1 : 0.5
+                            backgroundColor: hasInvoices ? COLORS.secondary : '#E2E8F0',
+                            gap: 6
                         }}
                     >
-                        <FeatherIcon name="edit" size={16} color={COLORS.white} />
-                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.white }}>Amend</Text>
+                        <FeatherIcon name="edit" size={16} color={hasInvoices ? COLORS.white : '#94A3B8'} />
+                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: hasInvoices ? COLORS.white : '#94A3B8' }}>Amend</Text>
                     </TouchableOpacity>
                 </View>
             </View>
@@ -395,7 +530,7 @@ const AmendAnInvoice = () => {
 
     // 1. Search Screen
     const renderSearchScreen = () => (
-        <ScrollView 
+        <ScrollView
             contentContainerStyle={{ paddingBottom: 50, paddingHorizontal: 15, paddingTop: 15 }}
             refreshControl={
                 <RefreshControl
@@ -406,11 +541,122 @@ const AmendAnInvoice = () => {
                 />
             }
         >
-            {/* Search Form Component */}
-            <ContractSearchForm 
-                onSearch={handleSearch}
-                onClear={handleClear}
-            />
+            {/* Search Card Container */}
+            <View style={[GlobalStyleSheet.card, GlobalStyleSheet.shadow, { padding: 15, marginBottom: 15, borderRadius: 12 }]}>
+                {/* Heading Title */}
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 15 }}>
+                    <View style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 20,
+                        backgroundColor: COLORS.primaryLight,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        marginRight: 12
+                    }}>
+                        <Feather name="search" size={20} color={COLORS.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={{ ...FONTS.h6, color: COLORS.title, marginBottom: 2 }}>Search Contract for Amending Invoice :</Text>
+                        <Text style={{ ...FONTS.fontXs, color: COLORS.text }}>Search by contract number</Text>
+                    </View>
+                </View>
+                {/* Search Row */}
+                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 15 }}>
+                    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, paddingHorizontal: 10, height: 42 }}>
+                        <Feather name="search" size={16} color="#9ca3af" style={{ marginRight: 8 }} />
+                        <TextInput
+                            style={{ flex: 1, ...FONTS.fontSm, color: '#374151', padding: 0 }}
+                            placeholder="Search by contract no..."
+                            placeholderTextColor="#9ca3af"
+                            value={contractNo}
+                            onChangeText={(text) => {
+                                setContractNo(text);
+                                if (text.trim() !== '') {
+                                    const q = text.toLowerCase().trim();
+                                    const localMatches = (allContractsWithInvoices || []).filter(item => 
+                                        (item.contract_number || item.id || '').toString().toLowerCase().includes(q) ||
+                                        (item.seller_name || item.seller || '').toLowerCase().includes(q) ||
+                                        (item.buyer_name || item.buyer || '').toLowerCase().includes(q)
+                                    );
+                                    dispatch({
+                                        type: 'sendNewInvoice/searchContractsSuccess',
+                                        payload: localMatches
+                                    });
+                                } else {
+                                    handleClear();
+                                }
+                            }}
+                        />
+                        {contractNo.length > 0 && (
+                            <TouchableOpacity onPress={handleClear}>
+                                <Feather name="x" size={16} color="#9ca3af" />
+                            </TouchableOpacity>
+                        )}
+                    </View>
+                    <TouchableOpacity
+                        onPress={() => setShowAdvanced(!showAdvanced)}
+                        style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 6,
+                            paddingHorizontal: 12,
+                            height: 42,
+                            borderRadius: 8,
+                            borderWidth: 1,
+                            borderColor: '#e9ecef',
+                            backgroundColor: showAdvanced ? COLORS.primary : '#f3f4f8'
+                        }}
+                    >
+                        <Feather name="sliders" size={14} color={showAdvanced ? COLORS.white : '#6b7280'} />
+                        <Text style={{ ...FONTS.fontXs, fontWeight: '700', color: showAdvanced ? COLORS.white : '#6b7280' }}>Filters</Text>
+                        <Feather name={showAdvanced ? "chevron-up" : "chevron-down"} size={14} color={showAdvanced ? COLORS.white : '#6b7280'} />
+                    </TouchableOpacity>
+                </View>
+            </View>
+
+            {/* Advanced Filter Component */}
+            {showAdvanced && (
+                <AdvanceFilter
+                    visible={showAdvanced}
+                    onSearch={(params) => {
+                        setSearchParams(params);
+                        let list = [...(allContractsWithInvoices || [])];
+                        if (params.contract_number) {
+                            list = list.filter(item => (item.contract_number || '').toString().toLowerCase().includes(params.contract_number.toLowerCase()));
+                        }
+                        if (params.seller_name) {
+                            list = list.filter(item => (item.seller_name || item.seller || '').toLowerCase().includes(params.seller_name.toLowerCase()));
+                        }
+                        if (params.buyer_name) {
+                            list = list.filter(item => (item.buyer_name || item.buyer || '').toLowerCase().includes(params.buyer_name.toLowerCase()));
+                        }
+                        if (params.commodity) {
+                            list = list.filter(item => {
+                                const cmds = item.commodityDetails || item.commodity_details || [];
+                                const itemCommodity0 = (item.commodity_name || item.commodity || (cmds[0]?.commodity_name) || '').toLowerCase();
+                                return itemCommodity0.includes(params.commodity.toLowerCase()) || cmds.some(c => (c.commodity_name || '').toLowerCase().includes(params.commodity.toLowerCase()));
+                            });
+                        }
+                        dispatch({
+                            type: 'sendNewInvoice/searchContractsSuccess',
+                            payload: list
+                        });
+                    }}
+                    onClear={() => {
+                        setSearchParams({});
+                        dispatch(clearSearchResults());
+                        const activeContracts = allContractsWithInvoices
+                            .filter(contract => contract.status === 'active' || contract.status === 'Active')
+                            .slice(0, 10);
+                        dispatch({
+                            type: 'sendNewInvoice/searchContractsSuccess',
+                            payload: activeContracts
+                        });
+                    }}
+                />
+            )}
+
 
             {/* Results Section */}
             {(searchLoading || loadingContracts) && (
@@ -425,23 +671,23 @@ const AmendAnInvoice = () => {
             {!searchLoading && !loadingContracts && contracts.length > 0 && (
                 <View style={{ marginTop: 20 }}>
                     <Text style={{ ...FONTS.h6, color: COLORS.title, marginBottom: 15 }}>
-                        {Object.keys(searchParams).length > 0 ? `Search Results (${contracts.length})` : `Latest Active Contracts (${contracts.length})`}
+                        {contractNo ? `Search Results (${contracts.length})` : `Latest Active Contracts (${contracts.length})`}
                     </Text>
                     {contracts.map((contract) => renderContractCard(contract))}
                 </View>
             )}
 
-            {!searchLoading && !loadingContracts && contracts.length === 0 && Object.keys(searchParams).length > 0 && (
-                <View style={{ 
-                    ...GlobalStyleSheet.card, 
-                    padding: 30, 
+            {!searchLoading && !loadingContracts && contracts.length === 0 && contractNo && (
+                <View style={{
+                    ...GlobalStyleSheet.card,
+                    padding: 30,
                     alignItems: 'center',
                     marginTop: 20
                 }}>
                     <FeatherIcon name="search" size={50} color={COLORS.text} />
                     <Text style={{ ...FONTS.h6, color: COLORS.title, marginTop: 15 }}>No Results Found</Text>
                     <Text style={{ ...FONTS.font, color: COLORS.text, marginTop: 8, textAlign: 'center' }}>
-                        No contracts with invoices match your search criteria.
+                        No contracts with invoices match your search criteria. Try another contract number.
                     </Text>
                 </View>
             )}
@@ -451,13 +697,13 @@ const AmendAnInvoice = () => {
     // 2. Amend Edit Screen
     const renderAmendModal = () => {
         if (!selectedContract) return null;
-        
+
         const invoices = selectedContract.invoices || selectedContract.invoice_details || [];
 
         return (
             <Modal visible={isEditing} transparent animationType="none">
                 <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }}>
-                    <Animated.View 
+                    <Animated.View
                         style={{
                             position: 'absolute',
                             right: 0,
@@ -470,9 +716,9 @@ const AmendAnInvoice = () => {
                     >
                         <SafeAreaView style={{ flex: 1 }}>
                             {/* Modal Header */}
-                            <View style={{ 
-                                flexDirection: 'row', 
-                                alignItems: 'center', 
+                            <View style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
                                 justifyContent: 'space-between',
                                 paddingHorizontal: 15,
                                 paddingVertical: 15,
@@ -646,7 +892,7 @@ const AmendAnInvoice = () => {
                                         padding: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAFAFA'
                                     }}>
                                         {!uploadedImage ? (
-                                            <TouchableOpacity onPress={handleUpload} style={{ alignItems: 'center' }}>
+                                            <TouchableOpacity onPress={() => setImagePickerModal(true)} style={{ alignItems: 'center' }}>
                                                 <View style={{
                                                     height: 45, width: 45, borderRadius: 25, backgroundColor: COLORS.primaryLight,
                                                     alignItems: 'center', justifyContent: 'center', marginBottom: 8
@@ -748,6 +994,92 @@ const AmendAnInvoice = () => {
                     onChange={onDateChange}
                 />
             )}
+
+            {/* Confirmation Modal */}
+            <ConfirmModal
+                visible={showConfirmModal}
+                status="warning"
+                title="Confirm Amendment"
+                message="Are you sure you want to amend this invoice?"
+                confirmText="Yes, Update"
+                cancelText="Cancel"
+                onCancel={() => setShowConfirmModal(false)}
+                onConfirm={confirmUpdateInvoice}
+            />
+
+            {/* Custom Alert */}
+            <CustomAlert
+                visible={customAlert.visible}
+                title={customAlert.title}
+                message={customAlert.message}
+                type={customAlert.type}
+                onClose={handleCloseAlert}
+                onConfirm={handleCloseAlert}
+            />
+
+            {/* Image Picker Action Modal */}
+            <Modal visible={imagePickerModal} transparent animationType="fade" onRequestClose={() => setImagePickerModal(false)}>
+                <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+                    <TouchableOpacity style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} onPress={() => setImagePickerModal(false)} />
+                    
+                    <Animated.View style={{ 
+                        backgroundColor: COLORS.white, 
+                        borderRadius: 20, 
+                        padding: 24, 
+                        width: '100%', 
+                        maxWidth: 340,
+                        transform: [{ translateX: imagePickerAnim }],
+                        shadowColor: '#000',
+                        shadowOffset: { width: 0, height: 10 },
+                        shadowOpacity: 0.25,
+                        shadowRadius: 10,
+                        elevation: 10,
+                    }}>
+                        <View style={{ alignItems: 'center', marginBottom: 20 }}>
+                            <View style={{ height: 60, width: 60, borderRadius: 30, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: 15 }}>
+                                <Feather name="upload-cloud" size={28} color={COLORS.primary} />
+                            </View>
+                            <Text style={{ ...FONTS.h5, color: COLORS.title }}>Upload Invoice</Text>
+                            <Text style={{ ...FONTS.font, color: COLORS.text, textAlign: 'center', marginTop: 5 }}>Select the source to upload your invoice document</Text>
+                        </View>
+
+                        <View style={{ gap: 12 }}>
+                            <TouchableOpacity
+                                onPress={() => handleUpload('Camera')}
+                                style={{ flexDirection: 'row', alignItems: 'center', padding: 15, borderRadius: 12, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0' }}
+                            >
+                                <View style={{ height: 40, width: 40, borderRadius: 20, backgroundColor: '#E0F5F1', alignItems: 'center', justifyContent: 'center', marginRight: 15 }}>
+                                    <Feather name="camera" size={18} color="#00BA88" />
+                                </View>
+                                <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600', fontSize: 15 }}>Take a Photo</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                onPress={() => handleUpload('Gallery')}
+                                style={{ flexDirection: 'row', alignItems: 'center', padding: 15, borderRadius: 12, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0' }}
+                            >
+                                <View style={{ height: 40, width: 40, borderRadius: 20, backgroundColor: '#E6F2F7', alignItems: 'center', justifyContent: 'center', marginRight: 15 }}>
+                                    <Feather name="image" size={18} color="#5388D8" />
+                                </View>
+                                <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600', fontSize: 15 }}>Choose from Gallery</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <TouchableOpacity 
+                            onPress={() => setImagePickerModal(false)} 
+                            style={{ 
+                                marginTop: 20, 
+                                paddingVertical: 12, 
+                                alignItems: 'center', 
+                                backgroundColor: '#F3F4F6', 
+                                borderRadius: 12 
+                            }}
+                        >
+                            <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '700', fontSize: 15 }}>Cancel</Text>
+                        </TouchableOpacity>
+                    </Animated.View>
+                </View>
+            </Modal>
 
         </SafeAreaView>
     );

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { FlatList, SafeAreaView, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { FlatList, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONTS } from '../../constants/theme';
 import FeatherIcon from "react-native-vector-icons/Feather";
 import { GlobalStyleSheet } from '../../constants/StyleSheet';

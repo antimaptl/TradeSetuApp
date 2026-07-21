@@ -1,21 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import {
-    Image,
-    KeyboardAvoidingView,
-    Platform,
-    SafeAreaView,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-    ActivityIndicator,
-    Alert,
-} from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, ActivityIndicator, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import FeatherIcon from 'react-native-vector-icons/Feather';
-import Octicons from 'react-native-vector-icons/Octicons';
 import CustomButton from '../../components/CustomButton';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import { COLORS, FONTS, IMAGES } from '../../constants/theme';
@@ -23,18 +10,26 @@ import Header from '../../layout/Header';
 import axiosInstance from '../../services/api/axiosInstance';
 import { COMPANY_USER_ENDPOINTS } from '../../constants/apiEndpoints';
 import { useNavigation } from '@react-navigation/native';
+import UserAvatar from '../../components/UserAvatar';
+import CustomAlert from '../../components/Modal/CustomAlert';
+import CustomInput from '../../components/Input/CustomInput';
+import ConfirmModal from '../../components/Modal/ConfirmModal';
 
 const EditProfile = (props) => {
     const navigation = useNavigation();
     const [isFocused, setisFocused] = useState(false);
     const [isFocused2, setisFocused2] = useState(false);
     const [isFocused3, setisFocused3] = useState(false);
+    const [showConfirmModal, setShowConfirmModal] = useState(false);
 
     // Form State
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [responseMessage, setResponseMessage] = useState('');
+    const [apiSuccess, setApiSuccess] = useState(false);
+    const [showResponseModal, setShowResponseModal] = useState(false);
 
     useEffect(() => {
         fetchProfile();
@@ -56,12 +51,7 @@ const EditProfile = (props) => {
         }
     };
 
-    const handleUpdateProfile = async () => {
-        if (!name || !email) {
-            Alert.alert('Error', 'Please fill in all fields');
-            return;
-        }
-
+    const updateProfile = async () => {
         setIsSubmitting(true);
         try {
             const payload = {
@@ -69,55 +59,30 @@ const EditProfile = (props) => {
                 email: email
             };
             const response = await axiosInstance.put(COMPANY_USER_ENDPOINTS.GET_COMPANY_USER_PROFILE, payload);
-            Alert.alert('Success', 'Profile updated successfully', [
-                { text: 'OK', onPress: () => navigation.goBack() }
-            ]);
+            // Show success modal
+            setResponseMessage('Profile updated successfully');
+            setApiSuccess(true);
+            setShowResponseModal(true);
         } catch (error) {
             console.error('Update Profile Error:', error);
             const msg = error.response?.data?.message || 'Failed to update profile';
-            Alert.alert('Error', msg);
+            setApiSuccess(false);
+            setResponseMessage(msg);
+            setShowResponseModal(true);
         } finally {
             setIsSubmitting(false);
         }
     };
+    const handleUpdateProfile = () => {
+        if (!name.trim() || !email.trim()) {
+            Alert.alert('Error', 'Please fill in all fields');
+            return;
+        }
 
-    const InputField = ({ icon, placeholder, value, onChangeText, isFocused, setIsFocused, keyboardType }) => (
-        <View style={GlobalStyleSheet.inputGroup}>
-            <Text style={{ ...FONTS.font, marginBottom: 8, color: COLORS.title, fontWeight: '600' }}>{placeholder}</Text>
-            <View style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: '#FAFAFA',
-                borderWidth: 1,
-                borderColor: isFocused ? COLORS.primary : '#E0E0E0',
-                borderRadius: 12,
-                paddingHorizontal: 15,
-                height: 55,
-            }}>
-                <View style={{
-                    height: 40,
-                    width: 40,
-                    borderRadius: 10,
-                    backgroundColor: '#F3E5F5',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    marginRight: 10
-                }}>
-                    <FeatherIcon name={icon} size={20} color={'#8E24AA'} />
-                </View>
-                <TextInput
-                    style={{ flex: 1, ...FONTS.font, color: COLORS.title }}
-                    onFocus={() => setIsFocused(true)}
-                    onBlur={() => setIsFocused(false)}
-                    placeholder={`Type ${placeholder}`}
-                    placeholderTextColor={COLORS.label}
-                    value={value}
-                    onChangeText={onChangeText}
-                    keyboardType={keyboardType}
-                />
-            </View>
-        </View>
-    );
+        setShowConfirmModal(true);
+    };
+
+    // InputField component removed; using CustomInput for inputs
 
     if (isLoading) {
         return (
@@ -148,9 +113,9 @@ const EditProfile = (props) => {
                         >
                             <View style={{ alignItems: 'center' }}>
                                 <View style={styles.avatarContainer}>
-                                    <Image
+                                    <UserAvatar
+                                        size={70}
                                         style={styles.avatar}
-                                        source={IMAGES.user}
                                     />
                                     {/* <TouchableOpacity style={styles.editIconBtn}>
                                         <Octicons name="pencil" size={14} color={COLORS.white} />
@@ -163,17 +128,19 @@ const EditProfile = (props) => {
 
                         {/* Form Fields */}
                         <View style={{ marginTop: 20 }}>
-                            <InputField
-                                icon="user"
+                            <CustomInput
+                                icon={<FeatherIcon name="user" size={20} color={COLORS.secondary} />}
+                                iconBackgroundColor="#F3E5F5"
                                 placeholder="Full Name"
                                 value={name}
+                                inputSize="lg"
                                 onChangeText={setName}
-                                isFocused={isFocused2}
-                                setIsFocused={setisFocused2}
                             />
-                            <InputField
-                                icon="mail"
+                            <CustomInput
+                                icon={<FeatherIcon name="mail" size={20} color={COLORS.warning} />}
+                                iconBackgroundColor="#fbefdbff"
                                 placeholder="Email"
+                                inputSize="lg"
                                 value={email}
                                 onChangeText={setEmail}
                                 isFocused={isFocused3}
@@ -187,11 +154,34 @@ const EditProfile = (props) => {
                                 title={isSubmitting ? 'Updating...' : 'Save Details'}
                                 onPress={handleUpdateProfile}
                                 disabled={isSubmitting}
+                                isLoading={isSubmitting}
                             />
                         </View>
                     </View>
                 </ScrollView>
             </KeyboardAvoidingView>
+
+            <ConfirmModal
+                visible={showConfirmModal}
+                status="active"
+                transporterName="your profile"
+                onCancel={() => setShowConfirmModal(false)}
+                onConfirm={() => {
+                    setShowConfirmModal(false);
+                    updateProfile();
+                }}
+            />
+            <CustomAlert
+                visible={showResponseModal}
+                isSuccess={apiSuccess}
+                message={responseMessage}
+                onClose={() => {
+                    setShowResponseModal(false);
+                    if (apiSuccess) {
+                        navigation.goBack();
+                    }
+                }}
+            />
         </SafeAreaView>
     );
 };
@@ -222,9 +212,9 @@ const styles = StyleSheet.create({
         position: 'relative',
     },
     avatar: {
-        height: 90,
-        width: 90,
-        borderRadius: 45,
+        height: 70,
+        width: 70,
+        borderRadius: 35,
     },
     editIconBtn: {
         position: 'absolute',

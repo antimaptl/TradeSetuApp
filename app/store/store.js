@@ -17,6 +17,7 @@ import allUserReducer from './slices/user/allUser/allUserSlice';
 import addCommodityReducer from './slices/commodity/addCommodity/addCommoditySlice';
 import genericCommodityReducer from './slices/commodity/genericCommodity/genericCommoditySlice';
 import allCommodityReducer from './slices/commodity/allCommodity/allCommoditySlice';
+import alertReducer from './slices/alert/alertSlice';
 import addPartyReducer from './slices/party/addParty/addPartySlice';
 import allPartyReducer from './slices/party/allParty/allPartySlice';
 import addQualityandRebateReducer from './slices/QualityandRebate/addQualityandRebate/addQualityandRebateSlice';
@@ -26,13 +27,18 @@ import allContractReducer from './slices/contract/allContract/allContractSlice';
 import contractDetailsReducer from './slices/contract/contractDetails/contractDetailsSlice';
 import amendContractReducer from './slices/contract/amendContract/amendContractSlice';
 import cancelContractReducer from './slices/contract/cancelContract/cancelContractSlice';
+import cancelRequestsReducer from './slices/contract/cancelRequests/cancelRequestsSlice';
+import amendRequestsReducer from './slices/contract/amendRequests/amendRequestsSlice';
 import sendNewInvoiceReducer from './slices/invoice/sendNewInvoice/sendNewInvoiceSlice';
 import sendNewInvoiceDetailsReducer from './slices/invoice/sendNewInvoiceDetails/sendNewInvoiceDetailsSlice';
 import sendInvoiceReducer from './slices/invoice/addInvoice/sendInvoiceSlice';
 import cancelInvoiceReducer from './slices/invoice/cancelInvoice/cancelInvoiceSlice';
 import amendInvoiceReducer from './slices/invoice/amendInvoice/amendInvoiceSlice';
 import loadingAndUnloadingReducer from './slices/LoadingAndUnloading/loadingSlice';
-import unloadingReducer from './slices/LoadingAndUnloading/Unloading/unloadingSlice'; // Import new reducer
+import unloadingReducer from './slices/LoadingAndUnloading/Unloading/unloadingSlice';
+import transporterReducer from './slices/transporter/transporterSlice';
+import contractSettlementReducer from './slices/contract/contractSettlement/contractSettlementSlice';
+import invoiceReducer from './slices/invoice/invoiceSlice';
 import rootSaga from './sagas/rootSaga';
 
 // Create saga middleware
@@ -61,6 +67,7 @@ const rootReducer = combineReducers({
   addCommodity: addCommodityReducer,
   genericCommodity: genericCommodityReducer,
   allCommodity: allCommodityReducer,
+  alert: alertReducer,
   addParty: addPartyReducer,
   allParty: allPartyReducer,
   addQualityandRebate: addQualityandRebateReducer,
@@ -70,13 +77,18 @@ const rootReducer = combineReducers({
   contractDetails: contractDetailsReducer,
   amendContract: amendContractReducer,
   cancelContract: cancelContractReducer,
+  cancelRequests: cancelRequestsReducer,
+  amendRequests: amendRequestsReducer,
   sendNewInvoice: sendNewInvoiceReducer,
   sendNewInvoiceDetails: sendNewInvoiceDetailsReducer,
   sendInvoice: sendInvoiceReducer,
   cancelInvoice: cancelInvoiceReducer,
   amendInvoice: amendInvoiceReducer,
   loadingAndUnloading: loadingAndUnloadingReducer,
-  unloading: unloadingReducer, // Add to combineReducers
+  unloading: unloadingReducer,
+  transporter: transporterReducer,
+  contractSettlement: contractSettlementReducer,
+  invoice: invoiceReducer,
 });
 
 // Create persisted reducer
@@ -122,6 +134,7 @@ const store = configureStore({
           'unloading/addRejectedConsignmentFailure',
         ],
         ignoredActionPaths: ['meta.arg', 'payload'],
+        ignoredPaths: ['alert.onConfirm', 'alert.onCancel'],
       },
     }).concat(sagaMiddleware),
   devTools: __DEV__, // Enable Redux DevTools in development

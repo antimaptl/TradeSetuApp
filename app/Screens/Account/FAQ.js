@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, LayoutAnimation, Platform, UIManager } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, LayoutAnimation, Platform, UIManager, Linking } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import Header from '../../layout/Header';
 import FeatherIcon from 'react-native-vector-icons/Feather';
@@ -34,7 +35,7 @@ const FAQParam = [
     },
     {
         question: "How do I contact support?",
-        answer: "You can contact our support team through the 'Help & Support' section or email us mainly at support@tradesetu.com.",
+        answer: "You can contact our support team through the 'Help & Support' section or email us mainly at tradesetuhub@gmail.com.",
     },
 ];
 
@@ -97,7 +98,11 @@ const FAQ = () => {
                         <Text style={{ ...FONTS.font, color: COLORS.text, textAlign: 'center', marginBottom: 15 }}>
                             Our support team is available 24/7 to assist you with any issues.
                         </Text>
-                        <TouchableOpacity style={styles.contactBtn}>
+                        <TouchableOpacity
+                            style={styles.contactBtn}
+                            activeOpacity={0.8}
+                            onPress={() => Linking.openURL('mailto:tradesetuhub@gmail.com').catch(err => console.error("Error opening mail app", err))}
+                        >
                             <Text style={{ ...FONTS.font, color: COLORS.white, fontWeight: '600' }}>Contact Support</Text>
                         </TouchableOpacity>
                     </LinearGradient>

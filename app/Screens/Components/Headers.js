@@ -1,6 +1,7 @@
 import React from 'react';
 import { useTheme } from '@react-navigation/native';
-import { SafeAreaView, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Header from '../../layout/Header';
 import HeaderStyle1 from '../../components/Headers/HeaderStyle1';
 import HeaderStyle2 from '../../components/Headers/HeaderStyle2';

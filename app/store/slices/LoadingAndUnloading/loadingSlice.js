@@ -9,6 +9,9 @@ const initialState = {
   contracts: [],
   searchLoading: false,
   searchError: null,
+  contractLoadings: [],
+  isFetchingLoadings: false,
+  fetchLoadingsError: null,
 };
 
 
@@ -117,6 +120,21 @@ const loadingAndUnloadingSlice = createSlice({
       state.success = false;
       state.loadingData = null;
     },
+
+    // Fetch all contract loadings
+    fetchContractLoadingsRequest: (state) => {
+      state.isFetchingLoadings = true;
+      state.fetchLoadingsError = null;
+    },
+    fetchContractLoadingsSuccess: (state, action) => {
+      state.isFetchingLoadings = false;
+      state.contractLoadings = action.payload;
+      state.fetchLoadingsError = null;
+    },
+    fetchContractLoadingsFailure: (state, action) => {
+      state.isFetchingLoadings = false;
+      state.fetchLoadingsError = action.payload;
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -185,6 +203,9 @@ export const {
   createContractLoadingSuccess,
   createContractLoadingFailure,
   resetLoading,
+  fetchContractLoadingsRequest,
+  fetchContractLoadingsSuccess,
+  fetchContractLoadingsFailure,
 } = loadingAndUnloadingSlice.actions;
 
 export default loadingAndUnloadingSlice.reducer;

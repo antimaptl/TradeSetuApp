@@ -5,6 +5,10 @@ const initialState = {
   isLoading: false,
   error: null,
   
+  contractsForLoading: [],
+  isLoadingForLoading: false,
+  errorForLoading: null,
+  
   // Update state
   isUpdating: false,
   updateError: null,
@@ -38,6 +42,21 @@ const allContractSlice = createSlice({
     getAllContractsFailure: (state, action) => {
       state.isLoading = false;
       state.error = action.payload;
+    },
+
+    // Get all contracts for loading
+    getContractsForLoadingRequest: (state) => {
+      state.isLoadingForLoading = true;
+      state.errorForLoading = null;
+    },
+    getContractsForLoadingSuccess: (state, action) => {
+      state.isLoadingForLoading = false;
+      state.contractsForLoading = action.payload;
+      state.errorForLoading = null;
+    },
+    getContractsForLoadingFailure: (state, action) => {
+      state.isLoadingForLoading = false;
+      state.errorForLoading = action.payload;
     },
 
     // Update contract
@@ -126,6 +145,9 @@ export const {
   getAllContractsRequest,
   getAllContractsSuccess,
   getAllContractsFailure,
+  getContractsForLoadingRequest,
+  getContractsForLoadingSuccess,
+  getContractsForLoadingFailure,
   updateContractRequest,
   updateContractSuccess,
   updateContractFailure,

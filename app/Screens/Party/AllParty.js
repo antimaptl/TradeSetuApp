@@ -1,17 +1,27 @@
 
-import React, { useState, useEffect, useRef } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, ScrollView, TouchableOpacity, TextInput, Modal, Animated, Dimensions, Easing, Alert, ActivityIndicator, TouchableWithoutFeedback } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Modal, Animated, Dimensions, Easing, Alert, ActivityIndicator, TouchableWithoutFeedback, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
-import { getAllPartiesRequest, deletePartyRequest, resetDeleteParty } from '../../store/slices/party/allParty';
+import {
+    getAllPartiesRequest,
+    deletePartyRequest,
+    resetDeleteParty,
+    approvePartyRequest,
+    rejectPartyRequest,
+    resetUpdateParty
+} from '../../store/slices/party/allParty';
+import { showAlert } from '../../store/slices/alert/alertSlice';
+import FloatingButton from '../../components/Button/FloatingButton';
 
 const { width, height } = Dimensions.get('window');
 
-const PartyCard = ({ data, openModal }) => (
+const PartyCard = ({ data, openModal, showAddress = true }) => (
     <TouchableOpacity
         activeOpacity={0.9}
         onPress={() => openModal(data)}
@@ -71,8 +81,31 @@ const PartyCard = ({ data, openModal }) => (
             </View>
             <View style={{ width: '100%' }}>
                 <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 2 }}>Mobile Number</Text>
-                <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600' }}>{data.mobile || 'N/A'}</Text>
+                <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600' }}>{data.mobile || data.entity?.mobile || 'N/A'}</Text>
             </View>
+            {showAddress && (
+                <View style={{ width: '100%', marginTop: 10 }}>
+                    <Text
+                        style={{
+                            ...FONTS.fontXs,
+                            color: COLORS.text,
+                            marginBottom: 2,
+                        }}
+                    >
+                        Address
+                    </Text>
+
+                    <Text
+                        style={{
+                            ...FONTS.font,
+                            color: COLORS.title,
+                            fontWeight: '600',
+                        }}
+                    >
+                        {data.entity?.address || data.address || 'N/A'}
+                    </Text>
+                </View>
+            )}
         </View>
     </TouchableOpacity>
 );
@@ -82,11 +115,23 @@ const AllParty = () => {
     const dispatch = useDispatch();
 
     // Redux state
-    const { parties = [], isLoading, error, isDeleting, deleteSuccess, deleteError } = useSelector(state => state.allParty);
+    const {
+        parties = [],
+        isLoading,
+        error,
+        isDeleting,
+        deleteSuccess,
+        deleteError,
+        isUpdating,
+        updateSuccess,
+        updateError
+    } = useSelector(state => state.allParty);
 
     const [searchText, setSearchText] = useState('');
     const [filteredData, setFilteredData] = useState([]);
-    const [activeTab, setActiveTab] = useState('Active Party');
+    const [activeTab, setActiveTab] = useState('all');
+    const [actionType, setActionType] = useState(null);
+    const [refreshing, setRefreshing] = useState(false);
 
     // Modal State
     const [modalVisible, setModalVisible] = useState(false);
@@ -95,37 +140,101 @@ const AllParty = () => {
 
     const DetailItem = ({ label, value, fullWidth = false }) => (
         <View style={{ marginBottom: 18, width: fullWidth ? '100%' : '48%' }}>
-            <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 6, opacity: 0.7 }}>{label}</Text>
+            <Text style={{ ...FONTS.font, color: COLORS.text, marginBottom: 6, opacity: 0.7 }}>{label}</Text>
             <Text style={{ ...FONTS.font, ...FONTS.fontBold, color: COLORS.title, fontSize: 14 }}>{value}</Text>
         </View>
     );
 
-    const tabs = ["Active Party", "Pending Party", "Pending Incoming Party", "All"];
+    const filters = [
+        { id: 'all', label: 'All', icon: 'list' },
+        { id: 'active', label: 'Active', icon: 'check-circle' },
+        { id: 'inactive', label: 'Inactive', icon: 'minus-circle' },
+        { id: 'send_requests', label: 'Send Requests', icon: 'send' },
+        { id: 'incoming', label: 'Incoming', icon: 'download' },
+    ];
 
-    // Fetch parties on mount
+    // Fetch parties on mount and when activeTab changes
     useEffect(() => {
-        dispatch(getAllPartiesRequest());
-    }, [dispatch]);
+        dispatch(getAllPartiesRequest(activeTab));
+    }, [dispatch, activeTab]);
+
+    // Log parties data when updated
+    useEffect(() => {
+        console.log('AllParty Screen - Parties List Data:', JSON.stringify(parties, null, 2));
+    }, [parties]);
 
     // Handle delete success
     useEffect(() => {
         if (deleteSuccess) {
-            Alert.alert('Success', 'Party deleted successfully!');
-            dispatch(resetDeleteParty());
-            closeModal();
+            dispatch(showAlert({
+                title: 'Success',
+                message: 'Party deleted successfully!',
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetDeleteParty());
+                    closeModal();
+                }
+            }));
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [deleteSuccess, dispatch]);
+
+    // Handle update success (approve/reject/edit status)
+    useEffect(() => {
+        if (updateSuccess) {
+            const msg = actionType === 'approve'
+                ? 'Party approved successfully!'
+                : actionType === 'reject'
+                    ? 'Party rejected successfully!'
+                    : 'Party updated successfully!';
+
+            dispatch(showAlert({
+                title: 'Success',
+                message: msg,
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetUpdateParty());
+                    setActionType(null);
+                    closeModal();
+                }
+            }));
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [updateSuccess, dispatch]);
 
     // Handle errors
     useEffect(() => {
         if (deleteError) {
-            Alert.alert('Error', deleteError);
-            dispatch(resetDeleteParty());
+            dispatch(showAlert({
+                title: 'Error',
+                message: deleteError,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(resetDeleteParty());
+                }
+            }));
+        }
+        if (updateError) {
+            dispatch(showAlert({
+                title: 'Error',
+                message: updateError,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(resetUpdateParty());
+                    setActionType(null);
+                }
+            }));
         }
         if (error) {
-            Alert.alert('Error', error);
+            dispatch(showAlert({
+                title: 'Error',
+                message: error,
+                type: 'error',
+                onConfirm: () => { }
+            }));
         }
-    }, [deleteError, error, dispatch]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [deleteError, updateError, error, dispatch]);
 
     const [isFiltering, setIsFiltering] = useState(false);
 
@@ -133,11 +242,6 @@ const AllParty = () => {
         setIsFiltering(true);
         const timer = setTimeout(() => {
             let data = [...parties];
-
-            // Filter by Tab
-            if (activeTab === "Active Party") data = data.filter(d => (d.status || 'active').toLowerCase() === 'active');
-            else if (activeTab === "Pending Party") data = data.filter(d => (d.status || '').toLowerCase() === 'pending');
-            else if (activeTab === "Pending Incoming Party") data = []; // Mock empty
 
             // Filter by Search
             if (searchText) {
@@ -157,25 +261,50 @@ const AllParty = () => {
         }, 1000); // 1 second delay for "loading" effect
 
         return () => clearTimeout(timer);
-    }, [searchText, activeTab, parties]);
+    }, [searchText, parties]);
 
     const handleDeleteParty = () => {
         if (!selectedParty) return;
 
-        Alert.alert(
-            'Confirm Delete',
-            `Are you sure you want to delete ${selectedParty.party_name || selectedParty.name}?`,
-            [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: () => {
-                        dispatch(deletePartyRequest(selectedParty.id));
-                    },
-                },
-            ]
-        );
+        dispatch(showAlert({
+            title: 'Confirm Delete',
+            message: `Are you sure you want to delete ${selectedParty.party_name || selectedParty.name}?`,
+            type: 'confirm',
+            confirmText: 'Delete',
+            onConfirm: () => {
+                dispatch(deletePartyRequest(selectedParty.id));
+            }
+        }));
+    };
+
+    const handleApproveParty = () => {
+        if (!selectedParty) return;
+
+        dispatch(showAlert({
+            title: 'Confirm Approval',
+            message: `Are you sure you want to approve ${selectedParty.party_name || selectedParty.name}?`,
+            type: 'confirm',
+            confirmText: 'Approve',
+            onConfirm: () => {
+                setActionType('approve');
+                dispatch(approvePartyRequest(selectedParty.id));
+            }
+        }));
+    };
+
+    const handleRejectParty = () => {
+        if (!selectedParty) return;
+
+        dispatch(showAlert({
+            title: 'Confirm Rejection',
+            message: `Are you sure you want to reject ${selectedParty.party_name || selectedParty.name}?`,
+            type: 'confirm',
+            confirmText: 'Deny',
+            onConfirm: () => {
+                setActionType('reject');
+                dispatch(rejectPartyRequest(selectedParty.id));
+            }
+        }));
     };
 
     const openModal = (party) => {
@@ -200,6 +329,18 @@ const AllParty = () => {
             setSelectedParty(null);
         });
     };
+
+    const onRefresh = useCallback(() => {
+        setRefreshing(true);
+        dispatch(getAllPartiesRequest(activeTab));
+    }, [dispatch, activeTab]);
+
+
+    useEffect(() => {
+        if (!isLoading && refreshing) {
+            setRefreshing(false);
+        }
+    }, [isLoading, refreshing]);
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.backgroundColor }}>
@@ -229,25 +370,54 @@ const AllParty = () => {
             <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
                 <View style={GlobalStyleSheet.container}>
 
-                    {/* Tabs */}
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 15 }}>
-                        <View style={{ flexDirection: 'row', gap: 15 }}>
-                            {tabs.map((tab, index) => (
-                                <TouchableOpacity
-                                    key={index}
-                                    onPress={() => setActiveTab(tab)}
-                                    style={{
-                                        paddingVertical: 8,
-                                        paddingHorizontal: 16,
-                                        borderRadius: 20,
-                                        backgroundColor: activeTab === tab ? COLORS.primary : COLORS.white,
-                                        borderWidth: 1,
-                                        borderColor: activeTab === tab ? COLORS.primary : COLORS.borderColor,
-                                    }}
-                                >
-                                    <Text style={{ ...FONTS.font, color: activeTab === tab ? COLORS.white : COLORS.text, fontWeight: activeTab === tab ? '600' : '400' }}>{tab}</Text>
-                                </TouchableOpacity>
-                            ))}
+                    {/* Filters */}
+                    <ScrollView
+                        contentContainerStyle={{ paddingBottom: 20 }}
+                        refreshControl={
+                            <RefreshControl
+                                refreshing={refreshing}
+                                onRefresh={onRefresh}
+                                colors={[COLORS.primary]}
+                            />
+                        }
+                    >
+
+                        <View style={{ flexDirection: 'row', gap: 10 }}>
+                            {filters.map((filter) => {
+                                const isActive = activeTab === filter.id;
+                                return (
+                                    <TouchableOpacity
+                                        key={filter.id}
+                                        onPress={() => setActiveTab(filter.id)}
+                                        style={{
+                                            flexDirection: 'row',
+                                            alignItems: 'center',
+                                            paddingVertical: 8,
+                                            paddingHorizontal: 16,
+                                            borderRadius: 20,
+                                            backgroundColor: isActive ? COLORS.primary : 'transparent',
+                                            borderWidth: 1,
+                                            borderColor: isActive ? COLORS.primary : '#E3E3E3',
+                                            gap: 6,
+                                        }}
+                                    >
+                                        <Feather
+                                            name={filter.icon}
+                                            size={14}
+                                            color={isActive ? '#fff' : '#6A6A6A'}
+                                        />
+                                        <Text style={{
+                                            ...FONTS.font,
+                                            color: isActive ? '#fff' : '#6A6A6A',
+                                            fontWeight: isActive ? '600' : '400',
+                                            fontSize: 13,
+                                            top: -0.5
+                                        }}>
+                                            {filter.label}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
                         </View>
                     </ScrollView>
 
@@ -310,7 +480,7 @@ const AllParty = () => {
                         </View>
                     ) : filteredData.length > 0 ? (
                         filteredData.map((item, index) => (
-                            <PartyCard key={item.id} data={item} openModal={openModal} />
+                            <PartyCard key={item.id} data={item} openModal={openModal} showAddress={activeTab !== 'incoming'} />
                         ))
                     ) : (
                         <View style={{ padding: 40, alignItems: 'center' }}>
@@ -419,69 +589,137 @@ const AllParty = () => {
                                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
                                     <DetailItem label="PAN Number" value={selectedParty.pan_number || selectedParty.pan || 'N/A'} />
                                     <DetailItem label="GST Number" value={selectedParty.gst_number || selectedParty.gstin || 'N/A'} />
-                                    <DetailItem label="Mobile" value={selectedParty.mobile || 'N/A'} />
+                                    <DetailItem label="Mobile" value={selectedParty.mobile || selectedParty.entity?.mobile || 'N/A'} />
+                                    <DetailItem
+                                        fullWidth
+                                        label="Address"
+                                        value={selectedParty.entity?.address || selectedParty.address || 'N/A'}
+                                    />
                                     <DetailItem label="Created At" value={selectedParty.createdAt || new Date(selectedParty.created_at).toLocaleDateString()} />
                                     {/* Add more fields if available in selectedParty object */}
                                 </View>
 
                                 {/* Actions */}
                                 <View style={{ flexDirection: 'row', gap: 15, marginTop: 10 }}>
-                                    <TouchableOpacity
-                                        activeOpacity={0.8}
-                                        style={{
-                                            flex: 1,
-                                            backgroundColor: '#FF9500',
-                                            borderRadius: 14,
-                                            paddingVertical: 14,
-                                            alignItems: 'center',
-                                            flexDirection: 'row',
-                                            justifyContent: 'center',
-                                            gap: 8,
-                                            shadowColor: '#FF9500',
-                                            shadowOffset: { width: 0, height: 4 },
-                                            shadowOpacity: 0.3,
-                                            shadowRadius: 5,
-                                            elevation: 5,
-                                        }}
-                                        onPress={() => {
-                                            closeModal();
-                                            navigation.navigate('AddParty', { selectedParty: selectedParty });
-                                        }}
-                                    >
-                                        <Feather name="edit-2" size={18} color={COLORS.white} />
-                                        <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.white, fontSize: 15 }}>Change Status</Text>
-                                    </TouchableOpacity>
+                                    {selectedParty.status && (selectedParty.status.toLowerCase() === 'pending_verification' || selectedParty.status.toLowerCase() === 'pending') ? (
+                                        <>
+                                            <TouchableOpacity
+                                                activeOpacity={0.8}
+                                                disabled={isUpdating}
+                                                style={{
+                                                    flex: 1,
+                                                    backgroundColor: '#28A745',
+                                                    borderRadius: 14,
+                                                    paddingVertical: 14,
+                                                    alignItems: 'center',
+                                                    flexDirection: 'row',
+                                                    justifyContent: 'center',
+                                                    gap: 8,
+                                                    shadowColor: '#28A745',
+                                                    shadowOffset: { width: 0, height: 4 },
+                                                    shadowOpacity: 0.3,
+                                                    shadowRadius: 5,
+                                                    elevation: 5,
+                                                }}
+                                                onPress={handleApproveParty}
+                                            >
+                                                {isUpdating && actionType === 'approve' ? (
+                                                    <ActivityIndicator size="small" color={COLORS.white} />
+                                                ) : (
+                                                    <>
+                                                        <Feather name="check-circle" size={18} color={COLORS.white} />
+                                                        <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.white, fontSize: 15 }}>Approve</Text>
+                                                    </>
+                                                )}
+                                            </TouchableOpacity>
 
-                                    <TouchableOpacity
-                                        activeOpacity={0.8}
-                                        disabled={isDeleting}
-                                        style={{
-                                            flex: 1,
-                                            backgroundColor: '#fee2e2',
-                                            borderRadius: 14,
-                                            paddingVertical: 14,
-                                            alignItems: 'center',
-                                            flexDirection: 'row',
-                                            justifyContent: 'center',
-                                            gap: 8,
-                                        }}
-                                        onPress={handleDeleteParty}
-                                    >
-                                        {isDeleting ? (
-                                            <ActivityIndicator size="small" color="#ef4444" />
-                                        ) : (
-                                            <>
-                                                <Feather name="trash-2" size={18} color="#ef4444" />
-                                                <Text style={{ ...FONTS.font, fontWeight: '700', color: '#ef4444', fontSize: 15 }}>Delete</Text>
-                                            </>
-                                        )}
-                                    </TouchableOpacity>
+                                            <TouchableOpacity
+                                                activeOpacity={0.8}
+                                                disabled={isUpdating}
+                                                style={{
+                                                    flex: 1,
+                                                    backgroundColor: '#fee2e2',
+                                                    borderRadius: 14,
+                                                    paddingVertical: 14,
+                                                    alignItems: 'center',
+                                                    flexDirection: 'row',
+                                                    justifyContent: 'center',
+                                                    gap: 8,
+                                                }}
+                                                onPress={handleRejectParty}
+                                            >
+                                                {isUpdating && actionType === 'reject' ? (
+                                                    <ActivityIndicator size="small" color="#ef4444" />
+                                                ) : (
+                                                    <>
+                                                        <Feather name="x-circle" size={18} color="#ef4444" />
+                                                        <Text style={{ ...FONTS.font, fontWeight: '700', color: '#ef4444', fontSize: 15 }}>Deny</Text>
+                                                    </>
+                                                )}
+                                            </TouchableOpacity>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <TouchableOpacity
+                                                activeOpacity={0.8}
+                                                style={{
+                                                    flex: 1,
+                                                    backgroundColor: '#FF9500',
+                                                    borderRadius: 14,
+                                                    paddingVertical: 14,
+                                                    alignItems: 'center',
+                                                    flexDirection: 'row',
+                                                    justifyContent: 'center',
+                                                    gap: 8,
+                                                    shadowColor: '#FF9500',
+                                                    shadowOffset: { width: 0, height: 4 },
+                                                    shadowOpacity: 0.3,
+                                                    shadowRadius: 5,
+                                                    elevation: 5,
+                                                }}
+                                                onPress={() => {
+                                                    closeModal();
+                                                    navigation.navigate('AddParty', { selectedParty: selectedParty });
+                                                }}
+                                            >
+                                                <Feather name="edit-2" size={18} color={COLORS.white} />
+                                                <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.white, fontSize: 15 }}>Change Status</Text>
+                                            </TouchableOpacity>
+
+                                            <TouchableOpacity
+                                                activeOpacity={0.8}
+                                                disabled={isDeleting}
+                                                style={{
+                                                    flex: 1,
+                                                    backgroundColor: '#fee2e2',
+                                                    borderRadius: 14,
+                                                    paddingVertical: 14,
+                                                    alignItems: 'center',
+                                                    flexDirection: 'row',
+                                                    justifyContent: 'center',
+                                                    gap: 8,
+                                                }}
+                                                onPress={handleDeleteParty}
+                                            >
+                                                {isDeleting ? (
+                                                    <ActivityIndicator size="small" color="#ef4444" />
+                                                ) : (
+                                                    <>
+                                                        <Feather name="trash-2" size={18} color="#ef4444" />
+                                                        <Text style={{ ...FONTS.font, fontWeight: '700', color: '#ef4444', fontSize: 15 }}>Delete</Text>
+                                                    </>
+                                                )}
+                                            </TouchableOpacity>
+                                        </>
+                                    )}
                                 </View>
                             </View>
                         )}
                     </Animated.View>
                 </View>
             </Modal>
+
+            {/* <FloatingButton onPress={() => navigation.navigate('AddParty')} /> */}
 
         </SafeAreaView>
     );

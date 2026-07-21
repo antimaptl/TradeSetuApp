@@ -11,9 +11,14 @@ import { searchContractsApi } from '../../../../services/api/invoice/sendNewInvo
  */
 function* searchContractsSaga(action) {
   try {
+    console.log('[SAGA] searchContractsSaga payload:', JSON.stringify(action.payload));
     const response = yield call(searchContractsApi, action.payload);
-    yield put(searchContractsSuccess(response.data || response));
+    console.log('[SAGA] searchContractsSaga API response:', JSON.stringify(response));
+    const contractsList = Array.isArray(response) ? response : (response?.contracts || response?.data || []);
+    console.log('[SAGA] searchContractsSaga contractsList extracted:', JSON.stringify(contractsList));
+    yield put(searchContractsSuccess(contractsList));
   } catch (error) {
+    console.error('[SAGA] searchContractsSaga Error:', error);
     yield put(searchContractsFailure(error.message || 'Failed to search contracts'));
   }
 }

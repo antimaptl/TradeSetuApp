@@ -1,0 +1,911 @@
+/* ============================================================
+   CreateNewContract.css — Professional Contract Creation UI
+   Design language: Indigo #556ee6, Teal #0ab39c, Amber #f1b44c
+   ============================================================ */
+
+/* ── Page wrapper ─────────────────────────────────────────── */
+.cnc-page {
+  background: #f4f6fb;
+  min-height: 100vh;
+}
+
+/* ── Role Selector Banner ────────────────────────────────── */
+.cnc-role-banner {
+  /* background: linear-gradient(135deg, #556ee6 0%, #6f80eb 100%); */
+  border-radius: 16px;
+  padding: 10px 28px 0;
+  margin-bottom: 24px;
+  box-shadow: 0 8px 32px rgba(85, 110, 230, 0.22);
+  position: relative;
+  overflow: hidden;
+}
+
+.cnc-role-banner::before {
+  content: "";
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 180px;
+  height: 180px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 50%;
+}
+
+.cnc-role-banner::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 60px;
+  width: 100px;
+  height: 100px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 50%;
+}
+
+.cnc-role-title {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.cnc-role-heading {
+  /* color: #fff; */
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 7px;
+}
+
+.cnc-role-tabs {
+  display: flex;
+  gap: 4px;
+  position: relative;
+  z-index: 1;
+}
+
+.cnc-role-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 24px;
+  border-radius: 12px 12px 0 0;
+  border: none;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.2s ease;
+  background: rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.75);
+  outline: none;
+}
+
+.cnc-role-tab:hover {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.cnc-role-tab.active {
+  background: #fff;
+  color: #556ee6;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.cnc-role-tab .tab-icon {
+  font-size: 18px;
+}
+
+.cnc-role-tab.active .tab-icon {
+  color: #556ee6;
+}
+
+/* ── Step Progress Bar ───────────────────────────────────── */
+.cnc-steps-wrapper {
+  background: #fff;
+  border-radius: 14px;
+  padding: 20px 28px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow-x: auto;
+  gap: 4px;
+}
+
+.cnc-step-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  flex: 1;
+  min-width: 60px;
+  cursor: pointer;
+}
+
+.cnc-step-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 16px;
+  right: -50%;
+  width: 100%;
+  height: 2px;
+  background: #e9ecef;
+  z-index: 0;
+}
+
+.cnc-step-item.completed:not(:last-child)::after {
+  background: #0ab39c;
+}
+
+.cnc-step-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  background: #e9ecef;
+  color: #6c757d;
+  position: relative;
+  z-index: 1;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.cnc-step-dot.active {
+  background: #556ee6;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(85, 110, 230, 0.4);
+  transform: scale(1.1);
+}
+
+.cnc-step-dot.completed {
+  background: #0ab39c;
+  color: #fff;
+}
+
+.cnc-step-dot.error {
+  background: #f46a6a;
+  color: #fff;
+}
+
+.cnc-step-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8a92a6;
+  margin-top: 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.cnc-step-item.active .cnc-step-label {
+  color: #556ee6;
+  font-weight: 700;
+}
+
+.cnc-step-item.completed .cnc-step-label {
+  color: #0ab39c;
+}
+
+/* ── Accordion Form Card ─────────────────────────────────── */
+.cnc-accordion-item {
+  background: #fff;
+  border-radius: 14px;
+  margin-bottom: 14px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
+  border: 1px solid #eef0f4;
+  transition: box-shadow 0.2s ease;
+}
+
+.cnc-accordion-item:hover {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.09);
+}
+
+.cnc-accordion-header {
+  padding: 16px 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  transition: background 0.15s ease;
+  user-select: none;
+}
+
+.cnc-accordion-header:hover {
+  background: #f8f9ff;
+}
+
+.cnc-accordion-header.is-open {
+  background: linear-gradient(90deg, #f4f7ff 0%, #fff 100%);
+  border-bottom: 1px solid #eef0f4;
+}
+
+.cnc-accordion-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cnc-step-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.cnc-step-badge.default {
+  background: #f0f2f8;
+  color: #6c757d;
+}
+
+.cnc-step-badge.active {
+  background: linear-gradient(135deg, #556ee6, #6f80eb);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(85, 110, 230, 0.35);
+}
+
+.cnc-step-badge.completed {
+  background: linear-gradient(135deg, #0ab39c, #1dc9b4);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(10, 179, 156, 0.3);
+}
+
+.cnc-step-badge.error {
+  background: linear-gradient(135deg, #f46a6a, #f78f8f);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(244, 106, 106, 0.3);
+}
+
+.cnc-accordion-title-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.cnc-accordion-step-label {
+  font-size: 11px;
+  color: #a0a8b5;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 1px;
+}
+
+.cnc-accordion-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #343a40;
+  margin: 0;
+}
+
+.cnc-accordion-header.is-open .cnc-accordion-title {
+  color: #556ee6;
+}
+
+.cnc-status-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 20px;
+  margin-right: 12px;
+}
+
+.cnc-status-chip.completed {
+  background: #d6f4ef;
+  color: #0a7a6c;
+}
+
+.cnc-status-chip.active {
+  background: #e8ebfd;
+  color: #4058d6;
+}
+
+.cnc-status-chip.error {
+  background: #fde8e8;
+  color: #c23b3b;
+}
+
+.cnc-chevron {
+  font-size: 20px;
+  color: #a0a8b5;
+  transition: transform 0.25s ease;
+}
+
+.cnc-accordion-header.is-open .cnc-chevron {
+  transform: rotate(180deg);
+  color: #556ee6;
+}
+
+/* ── Accordion Body ─────────────────────────────────────── */
+.cnc-accordion-body {
+  padding: 24px 24px 20px;
+}
+
+/* ── Section Sub-heading ────────────────────────────────── */
+.cnc-section-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0 16px;
+}
+
+.cnc-section-divider-icon {
+  width: 30px;
+  height: 30px;
+  background: linear-gradient(135deg, #556ee6, #6f80eb);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.cnc-section-divider-text {
+  font-size: 13px;
+  font-weight: 700;
+  color: #343a40;
+  letter-spacing: 0.03em;
+}
+
+.cnc-section-divider-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, #e4e7f0, transparent);
+}
+
+/* ── Form field labels ──────────────────────────────────── */
+.cnc-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #495057;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.cnc-label .req {
+  color: #f46a6a;
+  margin-left: 2px;
+}
+
+/* ── Commodity item card ────────────────────────────────── */
+.cnc-commodity-card {
+  background: #f8f9ff;
+  border: 1px solid #e4e8f5;
+  border-left: 4px solid #556ee6;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 16px;
+  position: relative;
+}
+
+.cnc-commodity-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.cnc-commodity-card-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #556ee6;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Action buttons area ────────────────────────────────── */
+.cnc-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid #f0f2f8;
+}
+
+.cnc-btn-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 20px;
+  border-radius: 10px;
+  background: #f0f2f8;
+  color: #495057;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  text-decoration: none;
+}
+
+.cnc-btn-back:hover {
+  background: #e2e6f0;
+  transform: translateX(-2px);
+}
+
+.cnc-btn-continue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 24px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #556ee6, #6f80eb);
+  color: #fff;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  box-shadow: 0 4px 14px rgba(85, 110, 230, 0.3);
+  text-decoration: none;
+}
+
+.cnc-btn-continue:hover {
+  background: linear-gradient(135deg, #4a61d6, #6070d9);
+  box-shadow: 0 6px 18px rgba(85, 110, 230, 0.4);
+  transform: translateY(-1px);
+}
+
+.cnc-btn-add-commodity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 20px;
+  border-radius: 10px;
+  background: transparent;
+  color: #0ab39c;
+  border: 2px dashed #0ab39c;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.cnc-btn-add-commodity:hover {
+  background: #f0faf8;
+  border-style: solid;
+}
+
+.cnc-btn-remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: #fde8e8;
+  color: #c23b3b;
+  border: none;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cnc-btn-remove:hover {
+  background: #f46a6a;
+  color: #fff;
+}
+
+/* ── Bottom bar ─────────────────────────────────────────── */
+.cnc-bottom-bar {
+  background: #fff;
+  border-radius: 14px;
+  padding: 20px 28px;
+  margin-top: 20px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cnc-btn-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 32px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0ab39c, #1dc9b4);
+  color: #fff;
+  border: none;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 6px 20px rgba(10, 179, 156, 0.35);
+}
+
+.cnc-btn-preview:hover:not(:disabled) {
+  background: linear-gradient(135deg, #09a08c, #17b8a4);
+  box-shadow: 0 8px 24px rgba(10, 179, 156, 0.45);
+  transform: translateY(-2px);
+}
+
+.cnc-btn-preview:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* ── Preview Modal ─────────────────────────────────────── */
+.cnc-preview-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 1050;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  backdrop-filter: blur(2px);
+}
+
+.cnc-preview-modal {
+  background: #fff;
+  border-radius: 20px;
+  width: 100%;
+  max-width: 860px;
+  margin: auto;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 90vh;
+}
+
+.cnc-preview-header {
+  background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+  padding: 22px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
+.cnc-preview-header-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cnc-preview-header-icon {
+  width: 40px;
+  height: 40px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 20px;
+}
+
+.cnc-preview-header h5 {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.cnc-preview-header p {
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12px;
+  margin: 2px 0 0 0;
+}
+
+.cnc-preview-close {
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: #fff;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease;
+}
+
+.cnc-preview-close:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.cnc-preview-body {
+  flex: 1;
+  overflow: hidden;
+  background: #f4f6fb;
+  padding: 0;
+}
+
+.cnc-preview-doc {
+  background: #fff;
+  padding: 40px 48px;
+  max-width: 720px;
+  margin: 0 auto;
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.08);
+  min-height: 100%;
+}
+
+.cnc-preview-doc-header {
+  text-align: center;
+  padding-bottom: 24px;
+  margin-bottom: 28px;
+  border-bottom: 3px double #2c3e50;
+}
+
+.cnc-preview-doc-header h3 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #2c3e50;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin: 0 0 6px;
+}
+
+.cnc-preview-doc-header p {
+  color: #95a5a6;
+  font-size: 11px;
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.cnc-preview-section {
+  margin-bottom: 24px;
+}
+
+.cnc-preview-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #2c3e50, #34495e);
+  color: #fff;
+  padding: 9px 14px;
+  border-radius: 8px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.cnc-preview-section-title i {
+  font-size: 16px;
+  opacity: 0.85;
+}
+
+.cnc-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.cnc-preview-table tr td {
+  padding: 9px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid #f0f2f5;
+}
+
+.cnc-preview-table tr td:first-child {
+  font-weight: 600;
+  color: #2c3e50;
+  width: 42%;
+}
+
+.cnc-preview-table tr td:last-child {
+  color: #555;
+}
+
+.cnc-preview-table tr:last-child td {
+  border-bottom: none;
+}
+
+.cnc-preview-footer {
+  background: #f8f9fa;
+  border-top: 1px solid #e9ecef;
+  padding: 18px 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cnc-terms-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.cnc-terms-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  cursor: pointer;
+  accent-color: #556ee6;
+}
+
+.cnc-terms-check label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #495057;
+  cursor: pointer;
+  user-select: none;
+  pointer-events: none;
+  margin: 0;
+}
+
+.cnc-terms-check a {
+  pointer-events: auto;
+  color: #556ee6;
+  text-decoration: underline;
+}
+
+.cnc-btn-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 28px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #0ab39c, #1dc9b4);
+  color: #fff;
+  border: none;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 16px rgba(10, 179, 156, 0.3);
+}
+
+.cnc-btn-submit:hover:not(:disabled) {
+  background: linear-gradient(135deg, #09a08c, #17b8a4);
+  box-shadow: 0 6px 20px rgba(10, 179, 156, 0.4);
+  transform: translateY(-1px);
+}
+
+.cnc-btn-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.cnc-btn-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 20px;
+  border-radius: 10px;
+  background: #f0f2f8;
+  color: #495057;
+  border: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.cnc-btn-cancel:hover {
+  background: #e2e6f0;
+}
+
+/* ── Location map link ──────────────────────────────────── */
+.cnc-map-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #556ee6;
+  background: #eef0fd;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  margin-top: 6px;
+  transition: all 0.15s ease;
+  text-decoration: none;
+}
+
+.cnc-map-link:hover {
+  background: #dde1fb;
+  color: #3d55d0;
+  text-decoration: none;
+}
+
+/* ── Delivery days badge ─────────────────────────────────── */
+.cnc-days-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: linear-gradient(135deg, #f1b44c, #f8c96e);
+  color: #7a5800;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 20px;
+  margin-top: 6px;
+  box-shadow: 0 2px 8px rgba(241, 180, 76, 0.3);
+}
+
+/* ── As-is alert ─────────────────────────────────────────── */
+.cnc-asis-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #e8f4fd;
+  border: 1px solid #bee3fb;
+  color: #2980b9;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin-bottom: 12px;
+}
+
+/* ── Map pick button ─────────────────────────────────────── */
+.cnc-map-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #556ee6;
+  font-size: 13px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.cnc-map-btn:hover {
+  text-decoration: underline;
+}
+
+/* ── Responsive tweaks ──────────────────────────────────── */
+@media (max-width: 768px) {
+  .cnc-role-banner {
+    padding: 18px 16px 0;
+  }
+  .cnc-role-tab {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+  .cnc-steps-wrapper {
+    padding: 14px 12px;
+    gap: 2px;
+  }
+  .cnc-step-label {
+    font-size: 9px;
+  }
+  .cnc-accordion-body {
+    padding: 16px;
+  }
+  .cnc-preview-doc {
+    padding: 24px 20px;
+  }
+}

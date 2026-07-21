@@ -1,5 +1,6 @@
 import React from 'react';
-import { SafeAreaView, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { TabView, SceneMap, TabBar } from 'react-native-tab-view';
 import SearchBar from '../../components/SearchBar';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';

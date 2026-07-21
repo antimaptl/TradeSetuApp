@@ -37,8 +37,10 @@ function* getAllCommoditiesSaga() {
               subcategory_name: subcategory.subcategory_name,
               variety_id: variety.id,
               variety_name: variety.variety_name,
-              createdAt: variety.createdAt,
-              updatedAt: variety.updatedAt,
+              createdAt: variety.created_at || variety.createdAt,
+              updatedAt: variety.updated_at || variety.updatedAt,
+              created_at: variety.created_at || variety.createdAt,
+              updated_at: variety.updated_at || variety.updatedAt,
               brokerageRates: variety.brokerageRates || [],
             });
           });

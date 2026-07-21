@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { TouchableOpacity, View, Animated } from 'react-native';
 import { useTheme } from '@react-navigation/native';
 import FeatherIcon from 'react-native-vector-icons/Feather';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { COLORS, SIZES } from '../../constants/theme';
 
 const ToggleStyle2 = (props) => {
@@ -11,27 +10,17 @@ const ToggleStyle2 = (props) => {
 
     const [active , setActive] = useState(false);
 
-    const offset = useSharedValue(0);
-    const toggleStyle = useAnimatedStyle(() => { 
-        return {
-            transform: [
-                { 
-                    translateX:  offset.value
-                }
-            ],
-        };
-    });
+    const offset = useRef(new Animated.Value(0)).current;
 
     return (
         <>
             <TouchableOpacity
                 onPress={() => { 
                     setActive(!active);
-                    if(active){
-                        offset.value = withSpring(0)
-                    }else{
-                        offset.value = withSpring(28)
-                    }
+                    Animated.spring(offset, {
+                        toValue: active ? 0 : 28,
+                        useNativeDriver: true,
+                    }).start();
                 }}
                 style={[{
                     height:32,
@@ -55,7 +44,9 @@ const ToggleStyle2 = (props) => {
                     <FeatherIcon name={'x'} size={16} color={COLORS.white}/>
                 </View>
                 <Animated.View
-                    style={[toggleStyle,{
+                    style={[{
+                        transform: [{ translateX: offset }]
+                    }, {
                         height:28,
                         width:28,
                         backgroundColor:'#fff',

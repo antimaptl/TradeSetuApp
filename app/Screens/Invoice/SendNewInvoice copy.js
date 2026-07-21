@@ -1,20 +1,6 @@
 import React, { useState, useRef } from 'react';
-import {
-    SafeAreaView,
-    ScrollView,
-    Text,
-    View,
-    TouchableOpacity,
-    Modal,
-    FlatList,
-    StyleSheet,
-    TouchableWithoutFeedback,
-    Platform,
-    Animated,
-    Dimensions,
-    Easing,
-    Image
-} from 'react-native';
+import { ScrollView, Text, View, TouchableOpacity, Modal, FlatList, StyleSheet, TouchableWithoutFeedback, Platform, Animated, Dimensions, Easing, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';

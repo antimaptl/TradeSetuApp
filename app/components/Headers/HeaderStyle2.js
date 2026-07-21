@@ -1,7 +1,8 @@
 import React from 'react';
-import { Image, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, Text, TouchableOpacity, View } from 'react-native';
 import FeatherIcon from 'react-native-vector-icons/Feather';
-import { COLORS, FONTS, IMAGES } from '../../constants/theme';
+import { COLORS, FONTS } from '../../constants/theme';
+import UserAvatar from '../UserAvatar';
 
 const HeaderStyle2 = (props) => {
     
@@ -25,23 +26,25 @@ const HeaderStyle2 = (props) => {
                     backgroundColor: COLORS.white,
                     flexDirection:'row',
                     alignItems:'center',
-                    paddingHorizontal:5,
+                    paddingHorizontal:15,
                 }}>
                     <TouchableOpacity
                         style={{
-                            height:50,
-                            width:50,
+                            height:40,
+                            width:40,
                             alignItems:'center',
                             justifyContent:'center',
+                            borderRadius:COLORS.radius,
+                            marginRight:10,
                         }}
                     >
-                        <FeatherIcon color={COLORS.title} name='menu' size={18}/>
+                        <FeatherIcon size={20} color={COLORS.title} name='menu'/>
                     </TouchableOpacity>
-                    <Text style={{...FONTS.h6,color:COLORS.title,flex:1,textAlign:'center'}}>{props.title}</Text>
+                    <Text style={{...FONTS.h5,color:COLORS.title,flex:1}}>{props.title}</Text>
                     <TouchableOpacity
                         style={{
-                            height:50,
-                            width:50,
+                            height:40,
+                            width:40,
                             alignItems:'center',
                             justifyContent:'center',
                         }}
@@ -60,13 +63,8 @@ const HeaderStyle2 = (props) => {
                                 borderRadius:10,
                             }}
                         />
-                        <Image 
-                            style={{
-                                height:32,
-                                width:32,
-                                borderRadius:20,
-                            }}
-                            source={IMAGES.user}
+                        <UserAvatar 
+                            size={32}
                         />
                     </TouchableOpacity>
                 </View>

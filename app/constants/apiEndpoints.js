@@ -6,8 +6,8 @@
 // Base URLs
 export const API_CONFIG = {
   //DEV_BASE_URL: 'http://localhost:5000/api',
-  DEV_BASE_URL: 'https://tradesetu.com/apiv4/api',
-  PROD_BASE_URL: 'https://tradesetu.com/apiv4/api',
+  DEV_BASE_URL: 'https://api.tradesetu.com/api',
+  PROD_BASE_URL: 'https://api.tradesetu.com/api',
   TIMEOUT: 30000,
 };
 
@@ -76,10 +76,14 @@ export const CONTRACT_ENDPOINTS = {
   AMEND: (id) => `/contract/amendcontract/${id}`,
   CANCEL: (id) => `/contract/cancelcontract/${id}`,
   DETAILS: (id) => `/contract/details/${id}`,
+  GET_MY_ROLE: (id) => `/contract/${id}/my-role`,
   GET_USERS_BY_ENTITY_IDS: '/auth/company/users/search',
   GET_ALL_CONTRACTS: '/contract/details/all',
+  GET_CANCEL_REQUESTS: '/contract-cancellation/my-pending',
+  GET_AMEND_REQUESTS: '/contract-amendment/my-pending',
   GET_ALL_CONTRACTS_WITH_INVOICES: '/contract/details-with-invoices/all',
   GET_ALL_CONTRACTS_WITH_INVOICES_LOADING: '/contract/details-with-invoices-loading/all',
+  GET_ALL_LOADINGS: '/contract-loading',
   POST_ADD_CONTRACT_LOADING: '/contract-loading/add',
   PUT_UPDATE_CONTRACT_LOADING: (id) => `/contract-loading/${id}`,
   DELETE_CONTRACT_LOADING: (id) => `/contract-loading/${id}`,
@@ -91,7 +95,7 @@ export const CONTRACT_ENDPOINTS = {
 
 // Invoice Endpoints
 export const INVOICE_ENDPOINTS = {
-  ALL: '/invoice',
+  ALL: '/invoice/all',
   CREATE: '/invoice',
   UPDATE: (id) => `/invoice/${id}`,
   DELETE: (id) => `/invoice/${id}`,
@@ -169,14 +173,44 @@ export const CONTRACT_UNLOADING_ENDPOINTS = {
   GET_INTERIM_REPORTS: (id) => `/contract-unloading/${id}/interim-reports`,
   UPDATE_INTERIM_REPORT: (id, reportId) => `/contract-unloading/${id}/interim-report/${reportId}`,
   DELETE_INTERIM_REPORT: (id, reportId) => `/contract-unloading/${id}/interim-report/${reportId}`,
+  SUBMIT_SELLER_RESPONSE: (id, reportId) => `/contract-unloading/${id}/interim-report/${reportId}/seller-response`,
+  SUBMIT_PRE_UNLOADING_SELLER_RESPONSE: (id) => `/contract-unloading/${id}/pre-unloading/seller-response`,
+  UPLOAD_PRE_UNLOADING_VIDEO: (id) => `/contract-unloading/${id}/pre-unloading/sampling-video`,
+  UPLOAD_INTERIM_VIDEO: (id, reportId) => `/contract-unloading/${id}/interim-report/${reportId}/sampling-video`,
 
   ADD_POST_UNLOADING: (id) => `/contract-unloading/${id}/post-unloading`,
   GET_POST_UNLOADING: (id) => `/contract-unloading/${id}/post-unloading`,
+  SUBMIT_POST_UNLOADING_LIABILITY_CHOICE: (id) => `/contract-unloading/${id}/post-unloading/seller-liability-choice`,
+  SUBMIT_POST_UNLOADING_FINAL_REPORT: (id) => `/contract-unloading/${id}/post-unloading/final-report`,
+  SUBMIT_POST_UNLOADING_CLAIM_HEAD_SELLER_RESPONSE: (id, headId) => `/contract-unloading/${id}/post-unloading/claim-head/${headId}/seller-response`,
 
   ADD_REJECTED_CONSIGNMENT: (id) => `/contract-unloading/${id}/rejected-consignment`,
   GET_REJECTED_CONSIGNMENTS: (id) => `/contract-unloading/${id}/rejected-consignments`,
   UPDATE_REJECTED_CONSIGNMENT: (id, rejectionId) => `/contract-unloading/${id}/rejected-consignment/${rejectionId}`,
   DELETE_REJECTED_CONSIGNMENT: (id, rejectionId) => `/contract-unloading/${id}/rejected-consignment/${rejectionId}`,
+  POST_REJECT_CONSIGNMENT_SELLER_RESPONSE: (id, rejectionId) => `/contract-unloading/${id}/rejected-consignment/${rejectionId}/seller-response`,
+  POST_REJECT_CONSIGNMENT_BUYER_REVISION: (id, rejectionId) => `/contract-unloading/${id}/rejected-consignment/${rejectionId}/buyer-revision`,
+};
+
+// Transporter Endpoints
+export const TRANSPORTER_ENDPOINTS = {
+  SEARCH: 'https://api.transport.tradesetu.com/api/company/search-advanced',
+  CREATE: '/transporter/create',
+  ALL: '/transporter',
+};
+
+// Transport Request Endpoints
+export const TRANSPORT_REQUEST_ENDPOINTS = {
+  ALL: '/transport/requests',
+  CREATE: '/transport/request/create',
+  DETAILS: (id) => `/transport/request/${id}`,
+  NOMINATION: (id) => `/transport/request/${id}/nomination`,
+  PROPOSALS: (id) => `/transport/request/${id}/proposals`,
+};
+
+// Bilty Endpoints
+export const BILTY_ENDPOINTS = {
+  VIEW_BY_CONTRACT: (contractId) => `/bilty-proxy/view-by-contract/${contractId}`,
 };
 
 // Export all endpoints
@@ -194,5 +228,7 @@ export default {
   LOADING_ENDPOINTS,
   CONTRACT_UNLOADING_ENDPOINTS,
   DASHBOARD_ENDPOINTS,
-
+  TRANSPORTER_ENDPOINTS,
+  TRANSPORT_REQUEST_ENDPOINTS,
+  BILTY_ENDPOINTS,
 };

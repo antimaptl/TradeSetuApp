@@ -1,5 +1,6 @@
 import React from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import Header from '../../layout/Header';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
@@ -38,7 +39,7 @@ const Chips = () => {
                                 />
                                 <Chip 
                                     style={{marginRight:8}}
-                                    image={IMAGES.user}
+                                    useAvatar
                                     title={'Profile'}
                                 />
                             </View>
@@ -66,7 +67,7 @@ const Chips = () => {
                                 <Chip 
                                     darkMode
                                     style={{marginRight:8}}
-                                    image={IMAGES.user}
+                                    useAvatar
                                     title={'Profile'}
                                 />
                             </View>

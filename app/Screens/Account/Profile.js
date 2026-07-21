@@ -1,39 +1,47 @@
-
-import React, { useRef, useState, useEffect } from 'react';
-import { Image, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View, ActivityIndicator, Alert, Modal, TextInput } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View, ActivityIndicator, Alert, Modal } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import FeatherIcon from 'react-native-vector-icons/Feather';
-import Octicons from 'react-native-vector-icons/Octicons';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
-import { COLORS, FONTS, IMAGES } from '../../constants/theme';
-import Header from '../../layout/Header';
+import { COLORS, FONTS } from '../../constants/theme';
+import CustomInput from '../../components/Input/CustomInput';
+import ConfirmModal from '../../components/Modal/ConfirmModal';
+import UserAvatar from '../../components/UserAvatar';
 import LinearGradient from 'react-native-linear-gradient';
 import axiosInstance from '../../services/api/axiosInstance';
 import { COMPANY_USER_ENDPOINTS } from '../../constants/apiEndpoints';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import moment from 'moment';
+import { useDispatch, useSelector } from 'react-redux';
+import { logoutRequest, resetLogout } from '../../store/slices/auth/logout';
 
 const Profile = () => {
+    const dispatch = useDispatch();
     const navigation = useNavigation();
+    const { isAuthenticated } = useSelector((state) => state.auth);
+    const { isLoading: isLoggingOut } = useSelector((state) => state.logout);
+
     const [profileData, setProfileData] = useState(null);
-    const [showPass, setShowPass] = useState({ current: false, new: false, confirm: false });
     const [isLoading, setIsLoading] = useState(true);
 
+    // Change password modal
     const [modalVisible, setModalVisible] = useState(false);
+    const [showPass, setShowPass] = useState({ current: false, new: false, confirm: false });
     const [passData, setPassData] = useState({ current: '', new: '', confirm: '' });
     const [passError, setPassError] = useState('');
     const [isSubmittingPass, setIsSubmittingPass] = useState(false);
 
+    // Logout confirmation modal
+    const [logoutModalVisible, setLogoutModalVisible] = useState(false);
+
+    // ---------- API ----------
     const fetchProfile = async () => {
         setIsLoading(true);
         try {
-            console.log('Fetching Profile from:', COMPANY_USER_ENDPOINTS.GET_COMPANY_USER_PROFILE);
             const response = await axiosInstance.get(COMPANY_USER_ENDPOINTS.GET_COMPANY_USER_PROFILE);
-            console.log('Profile Data Response:', response.data);
             setProfileData(response.data);
         } catch (error) {
             console.error('Error fetching profile:', error);
-            // Alert.alert('Error', 'Failed to load profile data');
         } finally {
             setIsLoading(false);
         }
@@ -52,18 +60,12 @@ const Profile = () => {
 
         setIsSubmittingPass(true);
         try {
-            // API expects camelCase keys
-            const payload = {
-                currentPassword: passData.current,
-                newPassword: passData.new
-            };
+            const payload = { currentPassword: passData.current, newPassword: passData.new };
             const response = await axiosInstance.put(COMPANY_USER_ENDPOINTS.CHANGE_PASSWORD, payload);
-
             Alert.alert('Success', response.data.message || 'Password changed successfully');
             setModalVisible(false);
             setPassData({ current: '', new: '', confirm: '' });
         } catch (error) {
-            console.error('Change Pass Error:', error);
             const errMsg = error.response?.data?.message || 'Failed to update password';
             setPassError(errMsg);
         } finally {
@@ -71,12 +73,42 @@ const Profile = () => {
         }
     };
 
+    // ---------- Lifecycle ----------
     useFocusEffect(
         React.useCallback(() => {
             fetchProfile();
         }, [])
     );
 
+    useEffect(() => {
+        dispatch(resetLogout());
+        return () => {
+            dispatch(resetLogout());
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!isAuthenticated) {
+            setLogoutModalVisible(false);
+            navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+        }
+    }, [isAuthenticated]);
+
+    // ---------- Handlers ----------
+    const handleLogout = () => setLogoutModalVisible(true);
+
+    const confirmLogout = () => dispatch(logoutRequest());
+
+    // ---------- Helpers ----------
+    const getAssociatedEntities = () => {
+        if (!profileData?.associated_entities) return '-';
+        if (Array.isArray(profileData.associated_entities)) {
+            return profileData.associated_entities.map(e => e.entity_name).join(', ');
+        }
+        return '-';
+    };
+
+    // ---------- Sub-components ----------
     const DetailRow = ({ label, value, icon, isLast }) => (
         <View style={{
             flexDirection: 'row',
@@ -86,13 +118,9 @@ const Profile = () => {
             borderBottomColor: '#F0F0F0',
         }}>
             <View style={{
-                height: 38,
-                width: 38,
-                borderRadius: 10,
+                height: 38, width: 38, borderRadius: 10,
                 backgroundColor: '#F7F9FC',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginRight: 15
+                alignItems: 'center', justifyContent: 'center', marginRight: 15,
             }}>
                 <FeatherIcon name={icon} size={18} color={COLORS.primary} />
             </View>
@@ -103,30 +131,20 @@ const Profile = () => {
         </View>
     );
 
-    const getAssociatedEntities = () => {
-        if (!profileData?.associated_entities) return '-';
-        if (Array.isArray(profileData.associated_entities)) {
-            return profileData.associated_entities.map(e => e.entity_name).join(', ');
-        }
-        return '-';
-    };
+    const PasswordInput = ({ label, value, onChangeText, placeholder, isVisible, onToggle, error }) => (
+        <CustomInput
+            label={label}
+            placeholder={placeholder}
+            value={value}
+            onChangeText={onChangeText}
+            type="password"
+            isVisible={isVisible}
+            onToggle={onToggle}
+            errorMessage={error ? 'Passwords do not match' : undefined}
+        />
+    );
 
-    const handleLogout = () => {
-        Alert.alert('Logout', 'Are you sure you want to logout?', [
-            { text: 'Cancel', style: 'cancel' },
-            {
-                text: 'Logout', style: 'destructive', onPress: () => {
-                    // Implement logout logic here (clear token, navigate to login)
-                    // For now just navigate back or show alert
-                    navigation.reset({
-                        index: 0,
-                        routes: [{ name: 'SignIn' }],
-                    });
-                }
-            }
-        ]);
-    };
-
+    // ---------- Loading state ----------
     if (isLoading && !profileData) {
         return (
             <SafeAreaView style={{ flex: 1, backgroundColor: '#FAFAFA', justifyContent: 'center', alignItems: 'center' }}>
@@ -135,6 +153,7 @@ const Profile = () => {
         );
     }
 
+    // ---------- Render ----------
     return (
         <View style={{ flex: 1, backgroundColor: '#FAFAFA' }}>
             <SafeAreaView style={{ flex: 1 }}>
@@ -151,10 +170,11 @@ const Profile = () => {
                         >
                             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                                 <View style={styles.avatarContainer}>
-                                    <Image
-                                        source={profileData?.profile_image ? { uri: profileData.profile_image } : IMAGES.user}
-                                        style={styles.avatarImage}
-                                    />
+                                    {profileData?.profile_image ? (
+                                        <Image source={{ uri: profileData.profile_image }} style={styles.avatarImage} />
+                                    ) : (
+                                        <UserAvatar size={50} style={styles.avatarImage} />
+                                    )}
                                 </View>
                                 <View style={{ flex: 1, marginLeft: 15 }}>
                                     <Text style={{ ...FONTS.h5, color: COLORS.white, fontWeight: '700', marginBottom: 4 }}>
@@ -165,11 +185,8 @@ const Profile = () => {
                                     </Text>
                                     <View style={{
                                         backgroundColor: 'rgba(255,255,255,0.2)',
-                                        paddingHorizontal: 8,
-                                        paddingVertical: 3,
-                                        borderRadius: 4,
-                                        alignSelf: 'flex-start',
-                                        marginTop: 8
+                                        paddingHorizontal: 8, paddingVertical: 3,
+                                        borderRadius: 4, alignSelf: 'flex-start', marginTop: 8,
                                     }}>
                                         <Text style={{ ...FONTS.fontXs, color: COLORS.white, fontWeight: '700' }}>
                                             {profileData?.role?.toUpperCase()}
@@ -204,15 +221,12 @@ const Profile = () => {
                         </View>
                     </View>
 
-                    {/* Security & Support */}
+                    {/* Settings & Support */}
                     <View style={GlobalStyleSheet.container}>
                         <Text style={{ ...FONTS.h6, marginBottom: 15, color: COLORS.title, marginTop: 10 }}>Settings & Support</Text>
 
                         <View style={styles.sectionCard}>
-                            <TouchableOpacity
-                                style={styles.actionRow}
-                                onPress={() => setModalVisible(true)}
-                            >
+                            <TouchableOpacity style={styles.actionRow} onPress={() => setModalVisible(true)}>
                                 <View style={[styles.iconBox, { backgroundColor: '#FFEbeb' }]}>
                                     <FeatherIcon name="lock" size={20} color={COLORS.danger} />
                                 </View>
@@ -222,17 +236,13 @@ const Profile = () => {
 
                             <View style={styles.divider} />
 
-                            <TouchableOpacity
-                                style={styles.actionRow}
-                                onPress={() => navigation.navigate('FAQ')}
-                            >
+                            <TouchableOpacity style={styles.actionRow} onPress={() => navigation.navigate('FAQ')}>
                                 <View style={[styles.iconBox, { backgroundColor: '#E8F5E9' }]}>
                                     <FeatherIcon name="help-circle" size={20} color={COLORS.success} />
                                 </View>
                                 <Text style={styles.actionText}>Help & Support</Text>
                                 <FeatherIcon name="chevron-right" size={20} color={COLORS.text} />
                             </TouchableOpacity>
-
                         </View>
 
                         <TouchableOpacity
@@ -247,6 +257,7 @@ const Profile = () => {
                 </ScrollView>
             </SafeAreaView>
 
+            {/* ─── Change Password Modal ─── */}
             <Modal
                 animationType="fade"
                 transparent={true}
@@ -270,7 +281,6 @@ const Profile = () => {
                             isVisible={showPass.current}
                             onToggle={() => setShowPass({ ...showPass, current: !showPass.current })}
                         />
-
                         <PasswordInput
                             label="New Password"
                             value={passData.new}
@@ -279,7 +289,6 @@ const Profile = () => {
                             isVisible={showPass.new}
                             onToggle={() => setShowPass({ ...showPass, new: !showPass.new })}
                         />
-
                         <PasswordInput
                             label="Confirm New Password"
                             value={passData.confirm}
@@ -292,12 +301,6 @@ const Profile = () => {
                             onToggle={() => setShowPass({ ...showPass, confirm: !showPass.confirm })}
                             error={passData.confirm && passData.new !== passData.confirm}
                         />
-
-                        {(passData.confirm !== '' && passData.new !== passData.confirm) && (
-                            <Text style={{ ...FONTS.fontXs, color: COLORS.danger, marginTop: 4, marginLeft: 2 }}>
-                                Passwords do not match
-                            </Text>
-                        )}
 
                         {passError ? <Text style={styles.errorText}>{passError}</Text> : null}
 
@@ -315,28 +318,25 @@ const Profile = () => {
                     </View>
                 </View>
             </Modal>
+
+            {/* ─── Logout Confirmation — reusable ConfirmModal ─── */}
+            <ConfirmModal
+                visible={logoutModalVisible}
+                status="danger"
+                title="Logout Confirmation"
+                message="Are you sure you want to log out? This will end your active session and require signing in again."
+                confirmText="Log Out"
+                cancelText="Cancel"
+                isLoading={isLoggingOut}
+                onConfirm={confirmLogout}
+                onCancel={() => {
+                    if (isLoggingOut) return;
+                    setLogoutModalVisible(false);
+                }}
+            />
         </View>
     );
 };
-
-const PasswordInput = ({ label, value, onChangeText, placeholder, isVisible, onToggle, error }) => (
-    <View style={{ marginBottom: 15 }}>
-        <Text style={styles.inputLabel}>{label}</Text>
-        <View style={[styles.inputContainer, error && { borderColor: COLORS.danger }]}>
-            <TextInput
-                style={styles.inputField}
-                secureTextEntry={!isVisible}
-                value={value}
-                onChangeText={onChangeText}
-                placeholder={placeholder}
-                placeholderTextColor="#999"
-            />
-            <TouchableOpacity onPress={onToggle} style={styles.eyeIcon}>
-                <FeatherIcon name={isVisible ? "eye" : "eye-off"} size={18} color={COLORS.text} />
-            </TouchableOpacity>
-        </View>
-    </View>
-);
 
 const styles = StyleSheet.create({
     headerCard: {
@@ -349,27 +349,20 @@ const styles = StyleSheet.create({
         elevation: 8,
     },
     avatarContainer: {
-        height: 64,
-        width: 64,
-        borderRadius: 32,
+        height: 54, width: 54, borderRadius: 27,
         backgroundColor: COLORS.white,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 2,
-        borderColor: 'rgba(255,255,255,0.5)',
+        alignItems: 'center', justifyContent: 'center',
+        borderWidth: 2, borderColor: 'rgba(255,255,255,0.5)',
     },
     avatarImage: {
-        height: 60,
-        width: 60,
-        borderRadius: 30,
-        resizeMode: 'cover',
+        height: 50, width: 50, borderRadius: 25, resizeMode: 'cover',
     },
     sectionCard: {
         backgroundColor: COLORS.white,
         borderRadius: 16,
         paddingHorizontal: 20,
         paddingVertical: 10,
-        shadowColor: "#000",
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.05,
         shadowRadius: 10,
@@ -391,12 +384,8 @@ const styles = StyleSheet.create({
         paddingVertical: 15,
     },
     iconBox: {
-        height: 40,
-        width: 40,
-        borderRadius: 12,
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginRight: 15,
+        height: 40, width: 40, borderRadius: 12,
+        alignItems: 'center', justifyContent: 'center', marginRight: 15,
     },
     actionText: {
         ...FONTS.font,
@@ -419,35 +408,12 @@ const styles = StyleSheet.create({
         backgroundColor: COLORS.white,
         borderRadius: 24,
         padding: 24,
-        shadowColor: "#000",
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.1,
         shadowRadius: 20,
         elevation: 10,
         width: '90%',
-    },
-    inputLabel: {
-        ...FONTS.font,
-        color: COLORS.title,
-        fontWeight: '600',
-        marginBottom: 8,
-    },
-    inputContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#F9F9F9',
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: '#EEE',
-    },
-    inputField: {
-        flex: 1,
-        padding: 14,
-        ...FONTS.font,
-        color: COLORS.title,
-    },
-    eyeIcon: {
-        padding: 14,
     },
     saveButton: {
         backgroundColor: COLORS.primary,
@@ -469,7 +435,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#FFF0F0',
         padding: 10,
         borderRadius: 8,
-    }
-})
+    },
+});
 
 export default Profile;

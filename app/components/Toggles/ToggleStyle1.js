@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { TouchableOpacity } from 'react-native';
+import React, { useEffect, useState, useRef } from 'react';
+import { TouchableOpacity, Animated } from 'react-native';
 import { useTheme } from '@react-navigation/native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { COLORS, SIZES } from '../../constants/theme';
 
 const ToggleStyle1 = (props) => {
@@ -10,20 +9,15 @@ const ToggleStyle1 = (props) => {
 
     const [active , setActive] = useState(false);
 
-    const offset = useSharedValue(0);
-    const toggleStyle = useAnimatedStyle(() => { 
-        return {
-            transform: [
-                { 
-                    translateX:  offset.value
-                }
-            ],
-        };
-    });
+    const offset = useRef(new Animated.Value(0)).current;
+
     useEffect(() => {
         if(props.active){
             setActive(true);
-            offset.value = withSpring(28)
+            Animated.spring(offset, {
+                toValue: 28,
+                useNativeDriver: true,
+            }).start();
         }
     },[props.active])
 
@@ -33,11 +27,10 @@ const ToggleStyle1 = (props) => {
                 onPress={() => { 
                     props.onToggle && props.onToggle(active);
                     setActive(!active);
-                    if(active){
-                        offset.value = withSpring(0)
-                    }else{
-                        offset.value = withSpring(28)
-                    }
+                    Animated.spring(offset, {
+                        toValue: active ? 0 : 28,
+                        useNativeDriver: true,
+                    }).start();
                 }}
                 style={[{
                     height:32,
@@ -47,7 +40,9 @@ const ToggleStyle1 = (props) => {
                 }]}
             >
                 <Animated.View
-                    style={[toggleStyle,{
+                    style={[{
+                        transform: [{ translateX: offset }]
+                    }, {
                         height:28,
                         width:28,
                         backgroundColor:"#fff",

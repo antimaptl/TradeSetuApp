@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, SafeAreaView, Text, View, Dimensions, StyleSheet } from 'react-native';
+import { Image, Text, View, Dimensions, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, FONTS, IMAGES } from '../../constants/theme';
 import Swiper from 'react-native-swiper';
 import CustomButton from '../../components/CustomButton';

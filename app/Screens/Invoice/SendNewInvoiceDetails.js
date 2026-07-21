@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, ScrollView, TouchableOpacity, Image, ActivityIndicator, RefreshControl, Alert } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Image, ActivityIndicator, RefreshControl, Alert, Modal, Animated, Dimensions, Easing, TouchableWithoutFeedback } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
@@ -15,6 +16,32 @@ const SendNewInvoiceDetails = () => {
     const { contractId } = route.params || {};
     const [activeTab, setActiveTab] = useState('Overview');
     const [refreshing, setRefreshing] = useState(false);
+
+    // Modal State
+    const [modalVisible, setModalVisible] = useState(false);
+    const { width } = Dimensions.get('window');
+    const slideAnim = useRef(new Animated.Value(width)).current;
+
+    const openModal = () => {
+        setModalVisible(true);
+        Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 400,
+            useNativeDriver: true,
+            easing: Easing.out(Easing.ease),
+        }).start();
+    };
+
+    const closeModal = () => {
+        Animated.timing(slideAnim, {
+            toValue: width,
+            duration: 300,
+            useNativeDriver: true,
+            easing: Easing.in(Easing.ease),
+        }).start(() => {
+            setModalVisible(false);
+        });
+    };
 
     // Redux state
     const { contract, loading, error } = useSelector(state => state.sendNewInvoiceDetails);
@@ -152,10 +179,6 @@ const SendNewInvoiceDetails = () => {
     const renderTabContent = () => {
         const commodities = contract.commodity_details || contract.commodityDetails || [];
         const invoices = contract.invoices || contract.invoice_details || [];
-        
-        console.log('Contract Data in Details:', JSON.stringify(contract, null, 2));
-        console.log('Invoices Array:', JSON.stringify(invoices, null, 2));
-        console.log('Commodities Array:', JSON.stringify(commodities, null, 2));
 
         switch (activeTab) {
             case 'Overview':
@@ -223,10 +246,10 @@ const SendNewInvoiceDetails = () => {
                             <SectionHeader icon="package" title="Commodity Summary" count={commodities.length} />
                             {commodities.length > 0 ? (
                                 commodities.map((commodity, index) => (
-                                    <View key={commodity.id || index} style={{ 
-                                        backgroundColor: '#F8F9FA', 
-                                        padding: 12, 
-                                        borderRadius: 8, 
+                                    <View key={commodity.id || index} style={{
+                                        backgroundColor: '#F8F9FA',
+                                        padding: 12,
+                                        borderRadius: 8,
                                         marginBottom: index < commodities.length - 1 ? 10 : 0,
                                         borderLeftWidth: 3,
                                         borderLeftColor: COLORS.primary
@@ -234,9 +257,23 @@ const SendNewInvoiceDetails = () => {
                                         <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.title, marginBottom: 5 }}>
                                             {commodity.commodity_name || 'N/A'}
                                         </Text>
-                                        <Text style={{ ...FONTS.fontSm, color: COLORS.text }}>
-                                            Quantity: {commodity.quantity ? `${commodity.quantity} ${commodity.quantity_unit || ''}` : 'N/A'} • Price: {commodity.price ? `₹${commodity.price}/${commodity.price_unit || ''}` : 'N/A'}
-                                        </Text>
+                                        <View style={{ marginTop: 6 }}>
+                                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 8 }}>
+                                                {commodity.subcategory_name || commodity.commodity_subcategory_name ? (
+                                                    <Text style={{ ...FONTS.fontXs, color: COLORS.text }}><Text style={{ fontWeight: '600' }}>Subcat:</Text> {commodity.subcategory_name || commodity.commodity_subcategory_name}</Text>
+                                                ) : null}
+                                                {commodity.variety_name || commodity.commodity_variety_name ? (
+                                                    <Text style={{ ...FONTS.fontXs, color: COLORS.text }}><Text style={{ fontWeight: '600' }}>Variety:</Text> {commodity.variety_name || commodity.commodity_variety_name}</Text>
+                                                ) : null}
+                                                {commodity.quality_type || commodity.commodity_quality_type ? (
+                                                    <Text style={{ ...FONTS.fontXs, color: COLORS.text }}><Text style={{ fontWeight: '600' }}>Quality:</Text> {commodity.quality_type || commodity.commodity_quality_type}</Text>
+                                                ) : null}
+                                            </View>
+                                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, backgroundColor: '#f1f5f9', padding: 8, borderRadius: 6 }}>
+                                                <Text style={{ ...FONTS.fontXs, color: COLORS.title }}><Text style={{ fontWeight: '600', color: COLORS.text }}>Qty:</Text> {commodity.quantity ? `${commodity.quantity} ${commodity.quantity_unit || ''}` : 'N/A'}</Text>
+                                                <Text style={{ ...FONTS.fontXs, color: COLORS.title }}><Text style={{ fontWeight: '600', color: COLORS.text }}>Price:</Text> {commodity.price ? `₹${commodity.price}/${commodity.price_unit || ''}` : 'N/A'}</Text>
+                                            </View>
+                                        </View>
                                     </View>
                                 ))
                             ) : (
@@ -251,10 +288,10 @@ const SendNewInvoiceDetails = () => {
                             <SectionHeader icon="file-text" title="Invoice Summary" count={invoices.length} />
                             {invoices.length > 0 ? (
                                 invoices.map((invoice, index) => (
-                                    <View key={invoice.id || index} style={{ 
-                                        backgroundColor: '#F8F9FA', 
-                                        padding: 12, 
-                                        borderRadius: 8, 
+                                    <View key={invoice.id || index} style={{
+                                        backgroundColor: '#F8F9FA',
+                                        padding: 12,
+                                        borderRadius: 8,
                                         marginBottom: index < invoices.length - 1 ? 10 : 0,
                                         borderLeftWidth: 3,
                                         borderLeftColor: invoice.type_of_invoice === 'Final Invoice' ? COLORS.success : COLORS.primary
@@ -262,9 +299,26 @@ const SendNewInvoiceDetails = () => {
                                         <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.title, marginBottom: 5 }}>
                                             {invoice.invoice_no || invoice.invoice_number || 'N/A'}
                                         </Text>
-                                        <Text style={{ ...FONTS.fontSm, color: COLORS.text }}>
-                                            Amount: {invoice.invoiced_amount || invoice.amount ? `₹${invoice.invoiced_amount || invoice.amount}` : 'N/A'} • Status: {(invoice.status || 'Pending').toUpperCase()}
-                                        </Text>
+                                        <View style={{ marginTop: 6 }}>
+                                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 8 }}>
+                                                <Text style={{ ...FONTS.fontXs, color: COLORS.title }}><Text style={{ fontWeight: '600', color: COLORS.text }}>Amount:</Text> {invoice.invoiced_amount || invoice.amount ? `₹${invoice.invoiced_amount || invoice.amount}` : 'N/A'}</Text>
+                                                <Text style={{ ...FONTS.fontXs, color: COLORS.title }}><Text style={{ fontWeight: '600', color: COLORS.text }}>Status:</Text> {(invoice.status || 'Pending').toUpperCase()}</Text>
+                                                {invoice.invoice_date || invoice.date ? (
+                                                    <Text style={{ ...FONTS.fontXs, color: COLORS.title }}><Text style={{ fontWeight: '600', color: COLORS.text }}>Date:</Text> {formatDate(invoice.invoice_date || invoice.date)}</Text>
+                                                ) : null}
+                                            </View>
+                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#f1f5f9', padding: 8, borderRadius: 6 }}>
+                                                <Text style={{ ...FONTS.fontXs, color: COLORS.title }}>
+                                                    <Text style={{ fontWeight: '600', color: COLORS.text }}>Due:</Text> {invoice.payment_due_date ? formatDate(invoice.payment_due_date) : 'N/A'}
+                                                </Text>
+                                                {invoice.document_path || invoice.upload_invoice ? (
+                                                    <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#E3F2FD', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 6 }}>
+                                                        <Feather name="file-text" size={12} color="#1976D2" style={{ marginRight: 5 }} />
+                                                        <Text style={{ ...FONTS.fontXs, color: "#1976D2", fontWeight: '700' }}>View Doc</Text>
+                                                    </TouchableOpacity>
+                                                ) : null}
+                                            </View>
+                                        </View>
                                     </View>
                                 ))
                             ) : (
@@ -335,21 +389,21 @@ const SendNewInvoiceDetails = () => {
                         <SectionHeader icon="package" title="Commodity Details" count={commodities.length} />
                         {commodities.length > 0 ? (
                             commodities.map((commodity, index) => (
-                                <View key={commodity.id || index} style={{ 
-                                    backgroundColor: '#F8F9FA', 
-                                    padding: 15, 
-                                    borderRadius: 12, 
+                                <View key={commodity.id || index} style={{
+                                    backgroundColor: '#F8F9FA',
+                                    padding: 15,
+                                    borderRadius: 12,
                                     marginBottom: 15,
                                     borderLeftWidth: 4,
                                     borderLeftColor: COLORS.primary
                                 }}>
                                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-                                        <View style={{ 
-                                            width: 32, 
-                                            height: 32, 
-                                            borderRadius: 16, 
-                                            backgroundColor: '#E8F5E9', 
-                                            alignItems: 'center', 
+                                        <View style={{
+                                            width: 32,
+                                            height: 32,
+                                            borderRadius: 16,
+                                            backgroundColor: '#E8F5E9',
+                                            alignItems: 'center',
                                             justifyContent: 'center',
                                             marginRight: 10
                                         }}>
@@ -384,10 +438,10 @@ const SendNewInvoiceDetails = () => {
                         <SectionHeader icon="file-text" title="Invoice Details" count={invoices.length} />
                         {invoices.length > 0 ? (
                             invoices.map((invoice, index) => (
-                                <View key={invoice.id || index} style={{ 
-                                    backgroundColor: '#F8F9FA', 
-                                    padding: 15, 
-                                    borderRadius: 12, 
+                                <View key={invoice.id || index} style={{
+                                    backgroundColor: '#F8F9FA',
+                                    padding: 15,
+                                    borderRadius: 12,
                                     marginBottom: 15,
                                     borderLeftWidth: 4,
                                     borderLeftColor: invoice.type_of_invoice === 'Final Invoice' ? COLORS.success : COLORS.primary
@@ -396,18 +450,18 @@ const SendNewInvoiceDetails = () => {
                                         <Text style={{ ...FONTS.h6, color: COLORS.title }}>
                                             {invoice.invoice_no || invoice.invoice_number || 'N/A'}
                                         </Text>
-                                        <View style={{ 
-                                            paddingHorizontal: 10, 
-                                            paddingVertical: 4, 
+                                        <View style={{
+                                            paddingHorizontal: 10,
+                                            paddingVertical: 4,
                                             borderRadius: 12,
-                                            backgroundColor: invoice.type_of_invoice === 'Final Invoice' ? '#E6F7ED' : 
-                                                            invoice.type_of_invoice === 'Proforma Invoice' ? '#E3F2FD' : '#FFF7E6'
+                                            backgroundColor: invoice.type_of_invoice === 'Final Invoice' ? '#E6F7ED' :
+                                                invoice.type_of_invoice === 'Proforma Invoice' ? '#E3F2FD' : '#FFF7E6'
                                         }}>
-                                            <Text style={{ 
-                                                ...FONTS.fontXs, 
+                                            <Text style={{
+                                                ...FONTS.fontXs,
                                                 fontWeight: 'bold',
-                                                color: invoice.type_of_invoice === 'Final Invoice' ? COLORS.success : 
-                                                       invoice.type_of_invoice === 'Proforma Invoice' ? '#1976D2' : '#FFB020'
+                                                color: invoice.type_of_invoice === 'Final Invoice' ? COLORS.success :
+                                                    invoice.type_of_invoice === 'Proforma Invoice' ? '#1976D2' : '#FFB020'
                                             }}>
                                                 {invoice.type_of_invoice || 'N/A'}
                                             </Text>
@@ -417,26 +471,26 @@ const SendNewInvoiceDetails = () => {
                                         <InfoRow label="Amount" value={invoice.invoiced_amount || invoice.amount ? `₹${invoice.invoiced_amount || invoice.amount}` : 'N/A'} icon="dollar-sign" />
                                         <InfoRow label="Invoice Date" value={formatDate(invoice.invoice_date)} icon="calendar" />
                                         <InfoRow label="Payment Due Date" value={formatDate(invoice.payment_due_date)} icon="calendar" />
-                                        <InfoRow 
-                                            label="Status" 
+                                        <InfoRow
+                                            label="Status"
                                             value={
-                                                <View style={{ 
-                                                    paddingHorizontal: 8, 
-                                                    paddingVertical: 3, 
+                                                <View style={{
+                                                    paddingHorizontal: 8,
+                                                    paddingVertical: 3,
                                                     borderRadius: 10,
-                                                    backgroundColor: 
+                                                    backgroundColor:
                                                         invoice.status === 'paid' ? '#E6F7ED' :
-                                                        invoice.status === 'pending' ? '#FFF7E6' :
-                                                        invoice.status === 'overdue' ? '#FEECEC' : '#F0F0F0',
+                                                            invoice.status === 'pending' ? '#FFF7E6' :
+                                                                invoice.status === 'overdue' ? '#FEECEC' : '#F0F0F0',
                                                     alignSelf: 'flex-start'
                                                 }}>
-                                                    <Text style={{ 
-                                                        ...FONTS.fontXs, 
+                                                    <Text style={{
+                                                        ...FONTS.fontXs,
                                                         fontWeight: 'bold',
-                                                        color: 
+                                                        color:
                                                             invoice.status === 'paid' ? COLORS.success :
-                                                            invoice.status === 'pending' ? '#FFB020' :
-                                                            invoice.status === 'overdue' ? COLORS.danger : COLORS.text
+                                                                invoice.status === 'pending' ? '#FFB020' :
+                                                                    invoice.status === 'overdue' ? COLORS.danger : COLORS.text
                                                     }}>
                                                         {(invoice.status || 'Pending').toUpperCase()}
                                                     </Text>
@@ -445,7 +499,7 @@ const SendNewInvoiceDetails = () => {
                                         />
                                     </View>
                                     {(invoice.upload_invoice || invoice.document_path) && (
-                                        <TouchableOpacity 
+                                        <TouchableOpacity
                                             style={{
                                                 flexDirection: 'row',
                                                 alignItems: 'center',
@@ -466,12 +520,12 @@ const SendNewInvoiceDetails = () => {
                             ))
                         ) : (
                             <View style={{ alignItems: 'center', paddingVertical: 30 }}>
-                                <View style={{ 
-                                    width: 80, 
-                                    height: 80, 
-                                    borderRadius: 40, 
-                                    backgroundColor: '#F0F0F0', 
-                                    alignItems: 'center', 
+                                <View style={{
+                                    width: 80,
+                                    height: 80,
+                                    borderRadius: 40,
+                                    backgroundColor: '#F0F0F0',
+                                    alignItems: 'center',
                                     justifyContent: 'center',
                                     marginBottom: 15
                                 }}>
@@ -495,7 +549,7 @@ const SendNewInvoiceDetails = () => {
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.backgroundColor }}>
             <Header titleLeft leftIcon={'back'} title={'Contract Details'} />
 
-            <ScrollView 
+            <ScrollView
                 contentContainerStyle={{ paddingBottom: 100 }}
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} tintColor={COLORS.primary} />
@@ -557,6 +611,90 @@ const SendNewInvoiceDetails = () => {
                     {renderTabContent()}
                 </View>
             </ScrollView>
+            {/* <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, padding: 15, backgroundColor: COLORS.white, borderTopWidth: 1, borderTopColor: '#eee', elevation: 10, shadowColor: '#000', shadowOffset: { width: 0, height: -3 }, shadowOpacity: 0.1, shadowRadius: 4 }}>
+                <TouchableOpacity
+                    onPress={openModal}
+                    style={{
+                        backgroundColor: COLORS.primary,
+                        paddingVertical: 14,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        flexDirection: 'row',
+                        justifyContent: 'center',
+                        gap: 8
+                    }}
+                >
+                    <Feather name="send" size={18} color={COLORS.white} />
+                    <Text style={{ ...FONTS.font, color: COLORS.white, fontWeight: '700' }}>Proceed to Send Invoice</Text>
+                </TouchableOpacity>
+            </View>
+
+            <Modal
+                animationType="fade"
+                transparent={true}
+                visible={modalVisible}
+                onRequestClose={closeModal}
+            >
+                <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 }}>
+                    <TouchableWithoutFeedback onPress={closeModal}>
+                        <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} />
+                    </TouchableWithoutFeedback>
+                    
+                    <Animated.View style={{
+                        width: '100%',
+                        maxWidth: 400,
+                        backgroundColor: COLORS.white,
+                        borderRadius: 24,
+                        padding: 25,
+                        transform: [{ translateX: slideAnim }],
+                        shadowColor: "#000",
+                        shadowOffset: { width: 0, height: 10 },
+                        shadowOpacity: 0.25,
+                        shadowRadius: 10,
+                        elevation: 10,
+                    }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <View style={{ height: 50, width: 50, borderRadius: 14, backgroundColor: COLORS.primaryLight, alignItems: 'center', justifyContent: 'center', marginRight: 15 }}>
+                                    <Feather name="file-text" size={24} color={COLORS.primary} />
+                                </View>
+                                <View>
+                                    <Text style={{ ...FONTS.h5, color: COLORS.title }}>Send Invoice</Text>
+                                    <Text style={{ ...FONTS.fontXs, color: COLORS.label }}>{contract.contract_number}</Text>
+                                </View>
+                            </View>
+                            <TouchableOpacity onPress={closeModal} style={{ height: 36, width: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F4EFF4', borderRadius: 18 }}>
+                                <Feather name="x" size={20} color={COLORS.title} />
+                            </TouchableOpacity>
+                        </View>
+                        
+                        <View style={{ height: 1, backgroundColor: '#F2EAF2', marginBottom: 20 }} />
+                        
+                        <Text style={{ ...FONTS.font, color: COLORS.text, marginBottom: 20, textAlign: 'center', lineHeight: 22 }}>
+                            You are about to proceed with sending an invoice for this contract. Would you like to continue?
+                        </Text>
+                        
+                        <View style={{ flexDirection: 'row', gap: 12 }}>
+                            <TouchableOpacity
+                                onPress={closeModal}
+                                style={{ flex: 1, backgroundColor: '#f1f5f9', paddingVertical: 14, borderRadius: 12, alignItems: 'center' }}
+                            >
+                                <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.text }}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                onPress={() => {
+                                    closeModal();
+                                    Alert.alert("Success", "Invoice flow initialized!");
+                                }}
+                                style={{ flex: 1.5, backgroundColor: COLORS.primary, paddingVertical: 14, borderRadius: 12, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8 }}
+                            >
+                                <Feather name="arrow-right" size={18} color={COLORS.white} />
+                                <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.white }}>Continue</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </Animated.View>
+                </View>
+            </Modal> */}
         </SafeAreaView>
     );
 };

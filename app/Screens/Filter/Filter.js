@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Platform, SafeAreaView, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import CheckBox from '@react-native-community/checkbox';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import { COLORS, FONTS } from '../../constants/theme';

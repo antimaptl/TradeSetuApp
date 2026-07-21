@@ -1,16 +1,6 @@
 import React, { useState } from 'react';
-import {
-    SafeAreaView,
-    ScrollView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-    Image,
-    StyleSheet,
-    Animated,
-    Dimensions
-} from 'react-native';
+import { ScrollView, Text, TextInput, TouchableOpacity, View, Image, StyleSheet, Animated, Dimensions, KeyboardAvoidingView, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import { COLORS, FONTS, IMAGES } from '../../constants/theme';
 import FeatherIcon from "react-native-vector-icons/Feather";
@@ -23,7 +13,14 @@ const ResetPassword = ({ navigation }) => {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.white }}>
-            <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
+            <KeyboardAvoidingView
+                style={{ flex: 1 }}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+            >
+                <ScrollView 
+                    contentContainerStyle={{ flexGrow: 1, paddingBottom: 60 }}
+                    keyboardShouldPersistTaps="handled"
+                >
 
                 {/* Header Section with Gradient & Icon */}
                 <View style={{ alignItems: 'center', marginTop: 30, marginBottom: 20 }}>
@@ -59,7 +56,7 @@ const ResetPassword = ({ navigation }) => {
                 </View>
 
                 {/* Form Section */}
-                <View style={{ ...GlobalStyleSheet.container, flex: 1, paddingTop: 20 }}>
+                <View style={{ ...GlobalStyleSheet.container, flexGrow: 1, paddingTop: 20 }}>
                     <View style={{ marginBottom: 25 }}>
                         <Text style={{ ...FONTS.font, marginBottom: 8, color: COLORS.title, fontWeight: '600' }}>Email Address</Text>
                         <View style={{
@@ -108,7 +105,8 @@ const ResetPassword = ({ navigation }) => {
 
                 </View>
             </ScrollView>
-        </SafeAreaView>
+        </KeyboardAvoidingView>
+    </SafeAreaView>
     );
 };
 

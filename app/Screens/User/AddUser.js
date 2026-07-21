@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
-import { SafeAreaView, ScrollView, Text, View, TouchableOpacity, Modal, FlatList, TouchableWithoutFeedback, Alert, ActivityIndicator } from 'react-native';
+import { ScrollView, Text, View, TouchableOpacity, Modal, FlatList, TouchableWithoutFeedback, Alert, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
@@ -10,6 +11,7 @@ import FeatherIcon from "react-native-vector-icons/Feather";
 import { useDispatch, useSelector } from 'react-redux';
 import { addUserRequest, clearAddUserError, resetAddUser } from '../../store/slices/user/addUser';
 import { getAllEntitiesRequest } from '../../store/slices/entity/allEntity';
+import { showAlert } from '../../store/slices/alert/alertSlice';
 
 const LabelWithIcon = ({ icon, label }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
@@ -83,33 +85,37 @@ const AddUser = (props) => {
     // Handle success
     useEffect(() => {
         if (success) {
-            Alert.alert(
-                'Success',
-                'User added successfully!',
-                [
-                    {
-                        text: 'OK',
-                        onPress: () => {
-                            dispatch(resetAddUser());
-                            props.navigation.goBack();
-                        },
-                    },
-                ]
-            );
+            dispatch(showAlert({
+                title: 'User Added! 🎉',
+                message: 'User has been added successfully.',
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetAddUser());
+                    props.navigation.reset({
+                        index: 1,
+                        routes: [
+                            { name: 'DrawerNavigation' },
+                            { name: 'AllUser' }
+                        ]
+                    });
+                }
+            }));
         }
-    }, [success]);
+    }, [success, dispatch, props.navigation]);
 
     // Handle error
     useEffect(() => {
         if (error) {
-            Alert.alert('Error', error, [
-                {
-                    text: 'OK',
-                    onPress: () => dispatch(clearAddUserError()),
-                },
-            ]);
+            dispatch(showAlert({
+                title: 'Error',
+                message: error,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(clearAddUserError());
+                }
+            }));
         }
-    }, [error]);
+    }, [error, dispatch]);
 
     const handleSelectOption = (item) => {
         if (activeSelection === 'role') {

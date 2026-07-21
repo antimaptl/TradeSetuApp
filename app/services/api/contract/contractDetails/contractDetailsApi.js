@@ -13,3 +13,12 @@ import { CONTRACT_ENDPOINTS } from '../../../../constants/apiEndpoints';
 export const getContractDetailsApi = (id) => {
   return axiosInstance.get(CONTRACT_ENDPOINTS.DETAILS(id));
 };
+
+/**
+ * Get my role for a contract by ID
+ * @param {String} id - Contract ID
+ * @returns {Promise} Response with user role details in this contract
+ */
+export const getContractMyRoleApi = (id) => {
+  return axiosInstance.get(CONTRACT_ENDPOINTS.GET_MY_ROLE(id));
+};

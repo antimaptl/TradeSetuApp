@@ -14,6 +14,14 @@ export const getAllContractsApi = () => {
 };
 
 /**
+ * Get all contracts with invoices loading
+ * @returns {Promise} Response with array of contracts
+ */
+export const getContractsForLoadingApi = () => {
+  return axiosInstance.get(CONTRACT_ENDPOINTS.GET_ALL_CONTRACTS_WITH_INVOICES_LOADING);
+};
+
+/**
  * Update contract
  * @param {String} id - Contract ID
  * @param {Object} contractData - Updated contract data
@@ -34,10 +42,10 @@ export const deleteContractApi = (id) => {
 
 /**
  * Cancel contract
- * @param {String} id - Contract ID
- * @param {Object} data - Cancellation data
+ * @param {Object} cancellationData - Cancellation payload { contract_id, cancellation_reason }
  * @returns {Promise} Response confirming cancellation
  */
-export const cancelContractApi = (id, data) => {
-  return axiosInstance.put(CONTRACT_ENDPOINTS.CANCEL(id), data);
+export const cancelContractApi = (cancellationData) => {
+  return axiosInstance.post('/contract-cancellation/request', cancellationData);
 };
+

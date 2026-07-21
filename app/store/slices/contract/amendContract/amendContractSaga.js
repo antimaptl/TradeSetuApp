@@ -27,8 +27,8 @@ function* searchContractSaga(action) {
 
 function* amendContractSagaHandler(action) {
     try {
-        const { id, data } = action.payload;
-        const response = yield call(amendContractApi, { id, data });
+        const payload = action.payload;
+        const response = yield call(amendContractApi, payload);
         console.log('Amend Contract API Response:', response.data);
         yield put(amendContractSuccess(response.data));
     } catch (error) {

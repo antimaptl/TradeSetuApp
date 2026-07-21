@@ -1,7 +1,6 @@
 import React from 'react';
-import { Image, Text, TouchableOpacity, View } from 'react-native';
+import { Image, Text, TouchableOpacity, View, Animated } from 'react-native';
 import { COLORS, FONTS, SIZES } from '../constants/theme';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useFocusEffect } from '@react-navigation/native';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import home from '../assets/images/icons/home.png';
@@ -11,35 +10,32 @@ import blog from '../assets/images/icons/blog.png';
 
 const CustomBottomNavigation = ({ state, descriptors, navigation }) => {
 
-    const offset = useSharedValue(0);
+    const offset = React.useRef(new Animated.Value(0)).current;
 
-    const tabShapeStyle = useAnimatedStyle(() => {
-        return {
-            transform: [
-                {
-                    translateX: offset.value
-                }
-            ],
-        };
-    });
-
-    const activeTab = async () => {
+    const activeTab = () => {
+        let toValue = 0;
         switch (state.index) {
             case 0:
-                offset.value = withTiming(0);
+                toValue = 0;
                 break;
             case 1:
-                offset.value = withTiming(SIZES.width / 4);
+                toValue = SIZES.width / 4;
                 break;
             case 2:
-                offset.value = withTiming(SIZES.width / 2);
+                toValue = SIZES.width / 2;
                 break;
             case 3:
-                offset.value = withTiming(SIZES.width - SIZES.width / 4);
+                toValue = SIZES.width - SIZES.width / 4;
                 break;
             default:
-                offset.value = withTiming(0);
+                toValue = 0;
         }
+
+        Animated.timing(offset, {
+            toValue,
+            duration: 250,
+            useNativeDriver: true,
+        }).start();
     }
 
     useFocusEffect(
@@ -61,7 +57,9 @@ const CustomBottomNavigation = ({ state, descriptors, navigation }) => {
             }}
         >
             <Animated.View
-                style={[tabShapeStyle, {
+                style={[{
+                    transform: [{ translateX: offset }]
+                }, {
                     width: '25%',
                     position: 'absolute',
                     height: 5,
@@ -127,6 +125,13 @@ const CustomBottomNavigation = ({ state, descriptors, navigation }) => {
                                     color={isFocused ? COLORS.primary : COLORS.title}
                                     style={{ marginBottom: 5 }}
                                 />
+                            ) : label === "Account" ? (
+                                <FeatherIcon
+                                    name="user"
+                                    size={20}
+                                    color={isFocused ? COLORS.primary : COLORS.title}
+                                    style={{ marginBottom: 5 }}
+                                />
                             ) : (
                                 <Image
                                     style={{
@@ -137,8 +142,7 @@ const CustomBottomNavigation = ({ state, descriptors, navigation }) => {
                                     }}
                                     source={
                                         label == "Home" ? home :
-                                            label == "Account" ? user :
-                                                label == "All Contracts" && blog
+                                            label == "All Contracts" && blog
                                     }
                                 />
                             )}

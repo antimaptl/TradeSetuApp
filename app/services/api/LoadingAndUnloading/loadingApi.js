@@ -18,6 +18,20 @@ export const fetchContractsWithLoadingApi = async () => {
 };
 
 /**
+ * Fetch all contract loadings
+ * @returns {Promise} API response
+ */
+export const fetchContractLoadingsApi = async () => {
+  try {
+    const response = await axiosInstance.get(CONTRACT_ENDPOINTS.GET_ALL_LOADINGS);
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching contract loadings:', error);
+    throw error.response?.data || error.message;
+  }
+};
+
+/**
  * Search contracts with query parameters
  * @param {Object} params - Search parameters
  * @returns {Promise} API response

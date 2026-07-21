@@ -20,7 +20,13 @@ function* getAllEntitiesSaga() {
     const response = yield call(getAllEntitiesApi);
     
     if (response.data) {
-      yield put(getAllEntitiesSuccess(response.data.entities || response.data));
+      let entities = [];
+      if (Array.isArray(response.data.entities)) {
+        entities = response.data.entities;
+      } else if (Array.isArray(response.data)) {
+        entities = response.data;
+      }
+      yield put(getAllEntitiesSuccess(entities));
     } else {
       yield put(getAllEntitiesFailure('Failed to fetch entities'));
     }

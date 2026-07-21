@@ -1,6 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { Image, StyleSheet, TouchableOpacity, View, Animated } from 'react-native';
 import { COLORS, FONTS, SIZES } from '../../../constants/theme';
 
 import home from '../../../assets/images/icons/home2.png';
@@ -11,17 +10,7 @@ import blog from '../../../assets/images/icons/blog.png';
 
 const CustomNavigation = ({state,navigation,descriptors}) => {
     
-    const offset = useSharedValue((SIZES.width - 20) / 2.5);
-
-    const tabShapeStyle = useAnimatedStyle(() => { 
-        return {
-            transform: [
-                { 
-                    translateX:  offset.value
-                }
-            ],
-        };
-    });
+    const offset = React.useRef(new Animated.Value((SIZES.width - 20) / 2.5)).current;
 
     return (
         <>
@@ -46,7 +35,9 @@ const CustomNavigation = ({state,navigation,descriptors}) => {
                 elevation: 8,
             }}>
                 <Animated.View
-                    style={[tabShapeStyle]}
+                    style={[{
+                        transform: [{ translateX: offset }]
+                    }]}
                 >
                     <View style={{
                         width:(SIZES.width - 20) / 5,
@@ -90,24 +81,23 @@ const CustomNavigation = ({state,navigation,descriptors}) => {
                             navigation.navigate({ name: route.name, merge: true });
                         }
 
+                        let a = 0;
                         if(route.name == "Home"){
-                            var a =  0;
-
+                            a =  0;
                         }else if(route.name == "Markets"){
-                            var a =  (SIZES.width - 20) / 5;
+                            a =  (SIZES.width - 20) / 5;
                         }else if(route.name == "Change"){
-                            var a =  (SIZES.width - 20) / 2.5;
-                        }
-                        else if(route.name == "Wallet"){
-                            var a =  (SIZES.width - 20) / 2.5 + (SIZES.width - 20) / 5;
-                        }
-                        else if(route.name == "Profile"){
-                            var a =  (SIZES.width - 20) - (SIZES.width - 20) / 5;
+                            a =  (SIZES.width - 20) / 2.5;
+                        }else if(route.name == "Wallet"){
+                            a =  (SIZES.width - 20) / 2.5 + (SIZES.width - 20) / 5;
+                        }else if(route.name == "Profile"){
+                            a =  (SIZES.width - 20) - (SIZES.width - 20) / 5;
                         }
 
-                        var b = withSpring(a);
-                        offset.value = b
-
+                        Animated.spring(offset, {
+                            toValue: a,
+                            useNativeDriver: true,
+                        }).start();
                     }
 
                     return(
@@ -141,8 +131,6 @@ const CustomNavigation = ({state,navigation,descriptors}) => {
     );
 };
 
-
-
 const styles = StyleSheet.create({
     tabLink:{
         alignItems:'center',
@@ -155,7 +143,6 @@ const styles = StyleSheet.create({
     navText:{
         ...FONTS.fontSm,
     }
-})
-
+});
 
 export default CustomNavigation;

@@ -7,6 +7,6 @@ import { CONTRACT_ENDPOINTS } from '../../../../constants/apiEndpoints';
  * @param {Object} data - Cancellation data
  * @returns {Promise} Response confirming cancellation
  */
-export const cancelContractApi = (id, data) => {
-    return axiosInstance.put(CONTRACT_ENDPOINTS.CANCEL(id), data);
+export const cancelContractApi = (payload) => {
+    return axiosInstance.post('/contract-cancellation/request', payload);
 };

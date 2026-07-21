@@ -1,6 +1,7 @@
 
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, ScrollView, TouchableOpacity, TextInput, Alert, ActivityIndicator, Modal } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
@@ -10,6 +11,8 @@ import LinearGradient from 'react-native-linear-gradient';
 import { searchPartyRequest, clearSearchResults, addPartyRequest, resetAddParty } from '../../store/slices/party/addParty';
 import { updatePartyRequest, resetUpdateParty } from '../../store/slices/party/allParty/allPartySlice';
 import CustomInput from '../../components/Input/CustomInput';
+import { showAlert } from '../../store/slices/alert/alertSlice';
+import IOSIndicator from '../../components/iOSIndicator';
 
 const LabelWithIcon = ({ icon, label }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
@@ -32,6 +35,8 @@ const AddParty = ({ navigation, route }) => {
         gstNumber: '',
         mobileNumber: '',
         entityId: null,
+        address: '',
+        registerType: '',
     });
 
     const [isSelected, setIsSelected] = useState(false);
@@ -58,37 +63,72 @@ const AddParty = ({ navigation, route }) => {
     // Handle add success
     useEffect(() => {
         if (addSuccess) {
-            Alert.alert('Success', 'Party added successfully!');
-            dispatch(resetAddParty());
-            setModalVisible(false);
-            setSearchText('');
-            dispatch(clearSearchResults());
-            navigation.goBack();
+            dispatch(showAlert({
+                title: 'Success',
+                message: 'Party added successfully!',
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetAddParty());
+                    setModalVisible(false);
+                    setSearchText('');
+                    dispatch(clearSearchResults());
+                    navigation.reset({
+                        index: 1,
+                        routes: [
+                            { name: 'DrawerNavigation' },
+                            { name: 'AllParty' }
+                        ]
+                    });
+                }
+            }));
         }
     }, [addSuccess, dispatch, navigation]);
 
     // Handle update success
     useEffect(() => {
         if (updateSuccess) {
-            Alert.alert('Success', 'Party updated successfully!');
-            dispatch(resetUpdateParty());
-            setModalVisible(false);
-            navigation.goBack();
+            dispatch(showAlert({
+                title: 'Success',
+                message: 'Party updated successfully!',
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetUpdateParty());
+                    setModalVisible(false);
+                    navigation.goBack();
+                }
+            }));
         }
     }, [updateSuccess, dispatch, navigation]);
 
     // Handle errors
     useEffect(() => {
         if (addError) {
-            Alert.alert('Error', addError);
-            dispatch(resetAddParty());
+            dispatch(showAlert({
+                title: 'Error',
+                message: addError,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(resetAddParty());
+                }
+            }));
         }
         if (updateError) {
-            Alert.alert('Error', updateError);
-            dispatch(resetUpdateParty());
+            dispatch(showAlert({
+                title: 'Error',
+                message: updateError,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(resetUpdateParty());
+                }
+            }));
         }
         if (searchError) {
-            Alert.alert('Search Error', searchError);
+            dispatch(showAlert({
+                title: 'Search Error',
+                message: searchError,
+                type: 'error',
+                onConfirm: () => { }
+            }));
         }
     }, [addError, updateError, searchError, dispatch]);
 
@@ -99,6 +139,8 @@ const AddParty = ({ navigation, route }) => {
             gstNumber: entity.gst_number || entity.gstin,
             mobileNumber: entity.mobile || '',
             entityId: entity.id || entity._id,
+            address: entity.address || '',
+            registerType: entity.register_type || '',
         });
         setIsSelected(true);
     };
@@ -122,6 +164,8 @@ const AddParty = ({ navigation, route }) => {
             gstNumber: '',
             mobileNumber: '',
             entityId: null,
+            address: '',
+            registerType: '',
         });
         setIsSelected(false);
         setSearchText('');
@@ -131,7 +175,11 @@ const AddParty = ({ navigation, route }) => {
 
     const handleSaveParty = () => {
         if (!isSelected || !form.entityId) {
-            Alert.alert('Validation Error', 'Please search and select a party first');
+            dispatch(showAlert({
+                title: 'Validation Error',
+                message: 'Please search and select a party first',
+                type: 'error'
+            }));
             return;
         }
 
@@ -141,6 +189,7 @@ const AddParty = ({ navigation, route }) => {
             pan_number: form.panNumber,
             gst_number: form.gstNumber,
             mobile: form.mobileNumber,
+            register_type: form.registerType,
         };
 
         if (!payload.mobile) delete payload.mobile;
@@ -232,6 +281,11 @@ const AddParty = ({ navigation, route }) => {
                                     <Feather name="smartphone" size={16} color={COLORS.success} style={{ width: 25 }} />
                                     <Text style={{ ...FONTS.font, color: COLORS.textLight, width: 60 }}>Mobile:</Text>
                                     <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '500' }}>{item.mobile || 'N/A'}</Text>
+                                </View>
+                                <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+                                    <Feather name="map-pin" size={16} color={COLORS.primary} style={{ width: 25, marginTop: 2 }} />
+                                    <Text style={{ ...FONTS.font, color: COLORS.textLight, width: 60 }}>Address:</Text>
+                                    <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '500', flex: 1 }}>{item.address || '-'}</Text>
                                 </View>
                             </View>
 
@@ -408,10 +462,19 @@ const AddParty = ({ navigation, route }) => {
                                 <View style={GlobalStyleSheet.inputGroup}>
                                     <LabelWithIcon icon={<Feather name="smartphone" size={18} color={COLORS.secondary} />} label="Mobile Number" />
                                     <CustomInput
-                                        value={form.mobileNumber}
-                                        placeholder="Enter mobile number"
-                                        keyboardType='numeric'
-                                        onChangeText={(value) => setForm({ ...form, mobileNumber: value })}
+                                        value={form.mobileNumber || '-'}
+                                        placeholder="Mobile Number"
+                                        editable={false}
+                                        icon={<Feather name="lock" size={18} color={COLORS.label} />}
+                                    />
+                                </View>
+                                <View style={GlobalStyleSheet.inputGroup}>
+                                    <LabelWithIcon icon={<Feather name="map-pin" size={18} color={COLORS.primary} />} label="Address" />
+                                    <CustomInput
+                                        value={form.address || '-'}
+                                        placeholder="Address"
+                                        editable={false}
+                                        icon={<Feather name="lock" size={18} color={COLORS.label} />}
                                     />
                                 </View>
                             </View>
@@ -453,7 +516,7 @@ const AddParty = ({ navigation, route }) => {
                                 }}
                             >
                                 {isAdding || isUpdating ? (
-                                    <ActivityIndicator size="small" color={COLORS.white} />
+                                    <IOSIndicator size={20} color={COLORS.white} />
                                 ) : (
                                     <Text style={{ ...FONTS.h6, color: COLORS.white }}>
                                         {route.params?.selectedParty ? "Update" : "Confirm"}

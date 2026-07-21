@@ -70,8 +70,24 @@ import AddQualityandRebate from "../Screens/QualityandRebate/AddQualityandRebate
 import AllQualityandRebate from "../Screens/QualityandRebate/AllQualityandRebate";
 import AddUser from "../Screens/User/AddUser";
 import AllUser from "../Screens/User/AllUser";
+import AddTransporter from "../Screens/Transporter/AddTransporter";
+import AllTransporter from "../Screens/Transporter/AllTransporter";
+import AddTransportRequest from "../Screens/TransportRequest/AddTransportRequest";
+import AllTransportRequest from "../Screens/TransportRequest/AllTransportRequest";
+import CreateTransportRequest from "../Screens/TransportRequest/CreateTransportRequest";
+import TransportRequestDetails from "../Screens/TransportRequest/TransportRequestDetails";
+import AddBilty from "../Screens/Bilty/AddBilty";
+import AllBilty from "../Screens/Bilty/AllBilty";
+import CancelRequest from "../Screens/CancelRequests/CancelRequest";
+import AmendRequest from "../Screens/CancelRequests/AmendRequest";
+import AmendRequestDetails from "../Screens/CancelRequests/AmendRequestDetails";
+import SettleRequest from "../Screens/CancelRequests/SettleRequest";
+import RaiseSettlement from "../Screens/ContractSettlement/RaiseSettlement";
+import SettlementRequests from "../Screens/ContractSettlement/SettlementRequests";
 
 import UpdateLoading from "../Screens/UpdateLoadingPage/UpdateLoading";
+import AddLoading from "../Screens/UpdateLoadingPage/AddLoading";
+import AllLoading from "../Screens/UpdateLoadingPage/AllLoading";
 import LoadingDetails from "../Screens/UpdateLoadingPage/LoadingDetails";
 import UpdateNewLoading from "../Screens/UpdateLoadingPage/UpdateNewLoading";
 import AddDocumentsLoading from "../Screens/UpdateLoadingPage/AddDocumentsLoading";
@@ -80,8 +96,10 @@ import InterimUnloadingQualityReport from "../Screens/UpdateUnloading/InterimUnl
 import PostUnloadingDetails from "../Screens/UpdateUnloading/PostUnloadingDetails";
 import PreUnloadingDetails from "../Screens/UpdateUnloading/PreUnloadingDetails";
 import RejectConsignments from "../Screens/UpdateUnloading/RejectConsignments";
+import AllUnloading from "../Screens/UpdateUnloading/AllUnloading";
+import UnloadingDetails from "../Screens/UpdateUnloading/UnloadingDetails";
 import AboutUs from "../Screens/About/AboutUs";
-// import Services from "../Screens/About/Services";
+import Services from "../Screens/About/Services";
 import TermsAndConditions from "../Screens/About/TermsAndConditions";
 import FAQ from "../Screens/Account/FAQ";
 
@@ -94,7 +112,7 @@ const StackNavigator = () => {
     <>
 
       <StackComponent.Navigator
-        initialRouteName={"Onboarding"}
+        initialRouteName={"Splash"}
         detachInactiveScreens={true}
         screenOptions={{
           headerShown: false,
@@ -166,12 +184,28 @@ const StackNavigator = () => {
         <StackComponent.Screen name={"AllQualityandRebate"} component={AllQualityandRebate} />
         <StackComponent.Screen name={"AddUser"} component={AddUser} />
         <StackComponent.Screen name={"AllUser"} component={AllUser} />
+        <StackComponent.Screen name={"AddTransporter"} component={AddTransporter} />
+        <StackComponent.Screen name={"AllTransporter"} component={AllTransporter} />
+        <StackComponent.Screen name={"AddTransportRequest"} component={AddTransportRequest} />
+        <StackComponent.Screen name={"AllTransportRequest"} component={AllTransportRequest} />
+        <StackComponent.Screen name={"CreateTransportRequest"} component={CreateTransportRequest} />
+        <StackComponent.Screen name={"TransportRequestDetails"} component={TransportRequestDetails} />
+        <StackComponent.Screen name={"AddBilty"} component={AddBilty} />
+        <StackComponent.Screen name={"AllBilty"} component={AllBilty} />
+        <StackComponent.Screen name={"CancelRequest"} component={CancelRequest} />
+        <StackComponent.Screen name={"AmendRequest"} component={AmendRequest} />
+        <StackComponent.Screen name={"AmendRequestDetails"} component={AmendRequestDetails} />
+        <StackComponent.Screen name={"SettleRequest"} component={SettleRequest} />
+        <StackComponent.Screen name={"RaiseSettlement"} component={RaiseSettlement} />
+        <StackComponent.Screen name={"SettlementRequests"} component={SettlementRequests} />
         <StackComponent.Screen name={"CreateNewContract"} component={CreateNewContract} />
         <StackComponent.Screen name={"AllContract"} component={AllContract} />
         <StackComponent.Screen name={"ContractDetails"} component={ContractDetails} />
         <StackComponent.Screen name={"AmendContract"} component={AmendContract} />
         <StackComponent.Screen name={"CancelContract"} component={CancelContract} />
         <StackComponent.Screen name={"UpdateLoading"} component={UpdateLoading} />
+        <StackComponent.Screen name={"AddLoading"} component={AddLoading} />
+        <StackComponent.Screen name={"AllLoading"} component={AllLoading} />
         <StackComponent.Screen name={"LoadingDetails"} component={LoadingDetails} />
         <StackComponent.Screen name={"UpdateNewLoading"} component={UpdateNewLoading} />
         <StackComponent.Screen name={"AddDocumentsLoading"} component={AddDocumentsLoading} />
@@ -180,7 +214,10 @@ const StackNavigator = () => {
         <StackComponent.Screen name={"PostUnloadingDetails"} component={PostUnloadingDetails} />
         <StackComponent.Screen name={"PreUnloadingDetails"} component={PreUnloadingDetails} />
         <StackComponent.Screen name={"RejectConsignments"} component={RejectConsignments} />
+        <StackComponent.Screen name={"AllUnloading"} component={AllUnloading} />
+        <StackComponent.Screen name={"UnloadingDetails"} component={UnloadingDetails} />
         <StackComponent.Screen name={"AboutUs"} component={AboutUs} />
+        <StackComponent.Screen name={"Services"} component={Services} />
         <StackComponent.Screen name={"TermsAndConditions"} component={TermsAndConditions} />
         <StackComponent.Screen name={"FAQ"} component={FAQ} />
       </StackComponent.Navigator>

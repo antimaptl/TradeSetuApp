@@ -1,17 +1,19 @@
 import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, ScrollView, TouchableOpacity, TextInput, LayoutAnimation, Platform, UIManager, FlatList, KeyboardAvoidingView, Modal, TouchableWithoutFeedback, Alert, ActivityIndicator } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, LayoutAnimation, Platform, UIManager, FlatList, KeyboardAvoidingView, Modal, TouchableWithoutFeedback, ActivityIndicator } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
+import ComingSoon from '../../components/ComingSoon';
 import Feather from 'react-native-vector-icons/Feather';
 import CustomInput from '../../components/Input/CustomInput';
 import CustomButton from '../../components/CustomButton';
 import { format, differenceInDays } from 'date-fns';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import ImagePicker from 'react-native-image-crop-picker';
+import CustomAlert from '../../components/Modal/CustomAlert';
 
 // Redux actions
 import { getAllPartiesRequest } from '../../store/slices/party/allParty';
@@ -39,15 +41,37 @@ if (Platform.OS === 'android') {
 }
 
 // LabelWithIcon Component
-const LabelWithIcon = ({ icon, label }) => (
+const LabelWithIcon = ({ icon, label, required }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
         <View style={{ marginRight: 8 }}>{icon}</View>
-        <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600' }}>{label}</Text>
+        <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600' }}>
+            {label}
+            {required && <Text style={{ color: COLORS.red }}> *</Text>}
+        </Text>
+    </View>
+);
+
+// SubSectionHeader Component
+const SubSectionHeader = ({ icon, title }) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 15, marginBottom: 10 }}>
+        <View style={{
+            width: 32,
+            height: 32,
+            borderRadius: 8,
+            backgroundColor: COLORS.cyan,
+            justifyContent: 'center',
+            alignItems: 'center',
+            marginRight: 10
+        }}>
+            {icon}
+        </View>
+        <Text style={{ ...FONTS.font, color: COLORS.title, fontSize: 15, fontWeight: '600', marginRight: 10 }}>{title}</Text>
+        <View style={{ flex: 1, height: 1, backgroundColor: COLORS.grayLight }} />
     </View>
 );
 
 // Accordion Item Component
-const AccordionItem = ({ title, index, expanded, completed, error, onToggle, children }) => {
+const AccordionItem = ({ title, index, stepNumber, expanded, completed, error, onToggle, children }) => {
     return (
         <View style={[
             styles.accordionCard,
@@ -69,7 +93,7 @@ const AccordionItem = ({ title, index, expanded, completed, error, onToggle, chi
                         {completed ? (
                             <Feather name="check" size={12} color={COLORS.white} />
                         ) : (
-                            <Text style={[styles.stepNumber, expanded && { color: COLORS.white }, error && { color: COLORS.white }]}>{index + 1}</Text>
+                            <Text style={[styles.stepNumber, expanded && { color: COLORS.white }, error && { color: COLORS.white }]}>{stepNumber || (index + 1)}</Text>
                         )}
                     </View>
                     <Text style={[
@@ -95,7 +119,7 @@ const AccordionItem = ({ title, index, expanded, completed, error, onToggle, chi
 };
 
 // Bottom Sheet Dropdown Component
-const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, disabled, style, title, icon }) => {
+const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, required, disabled, style, title, icon }) => {
     const [modalVisible, setModalVisible] = useState(false);
     const [searchText, setSearchText] = useState('');
 
@@ -125,8 +149,11 @@ const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, dis
     return (
         <View style={[GlobalStyleSheet.inputGroup, { marginTop: 15 }, style]}>
             {label && (
-                icon ? <LabelWithIcon icon={icon} label={label} />
-                    : <Text style={{ ...FONTS.font, color: COLORS.label, marginBottom: 8 }}>{label}</Text>
+                icon ? <LabelWithIcon icon={icon} label={label} required={required} />
+                    : <Text style={{ ...FONTS.font, color: COLORS.label, marginBottom: 8 }}>
+                        {label}
+                        {required && <Text style={{ color: COLORS.red }}> *</Text>}
+                    </Text>
             )}
             <TouchableOpacity onPress={() => !disabled && setModalVisible(true)} disabled={disabled}>
                 <View pointerEvents="none">
@@ -136,7 +163,7 @@ const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, dis
                         icon={<Feather name="chevron-down" size={20} color={disabled ? COLORS.textLight : COLORS.text} />}
                         iconPosition="right"
                         editable={false}
-                        style={disabled && { backgroundColor: '#f5f5f5', opacity: 0.6 }}
+                        style={disabled && { backgroundColor: COLORS.grayBackground, opacity: 0.6 }}
                     />
                 </View>
             </TouchableOpacity>
@@ -196,6 +223,8 @@ const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, dis
 };
 
 const CreateNewContract = () => {
+    // return <ComingSoon featureName="Create Contract" />;
+
     const navigation = useNavigation();
     const dispatch = useDispatch();
     const insets = useSafeAreaInsets();
@@ -228,6 +257,21 @@ const CreateNewContract = () => {
     // Active Tab (1=Broker) - Hardcoded for Broker-only mode
     const [activeTab, setActiveTab] = useState('1');
 
+    // CustomAlert States
+    const [alertVisible, setAlertVisible] = useState(false);
+    const [alertTitle, setAlertTitle] = useState('');
+    const [alertMessage, setAlertMessage] = useState('');
+    const [alertType, setAlertType] = useState('info');
+    const [alertConfirmHandler, setAlertConfirmHandler] = useState(null);
+
+    const showAlert = (title, message, type = 'info', onConfirm = null) => {
+        setAlertTitle(title);
+        setAlertMessage(message);
+        setAlertType(type);
+        setAlertConfirmHandler(() => onConfirm);
+        setAlertVisible(true);
+    };
+
     // Active Accordion Section
     const [activeSection, setActiveSection] = useState(0);
     const [errorSections, setErrorSections] = useState({});
@@ -248,8 +292,10 @@ const CreateNewContract = () => {
     const [sellerBrokerRep, setSellerBrokerRep] = useState('');
     const [buyerBroker, setBuyerBroker] = useState('');
     const [buyerBrokerRep, setBuyerBrokerRep] = useState('');
-    const [brokerage, setBrokerage] = useState('');
-    const [brokeragePer, setBrokeragePer] = useState('');
+    const [sellerBrokerageAmount, setSellerBrokerageAmount] = useState('');
+    const [sellerBrokerageUnit, setSellerBrokerageUnit] = useState('');
+    const [buyerBrokerageAmount, setBuyerBrokerageAmount] = useState('');
+    const [buyerBrokerageUnit, setBuyerBrokerageUnit] = useState('');
 
     // Disabled States
     const [isSellerDisabled, setIsSellerDisabled] = useState(false);
@@ -285,6 +331,46 @@ const CreateNewContract = () => {
     const [incoterm, setIncoterm] = useState('');
     const [origin, setOrigin] = useState('');
     const [destination, setDestination] = useState('');
+    const [originSuggestions, setOriginSuggestions] = useState([]);
+    const [destinationSuggestions, setDestinationSuggestions] = useState([]);
+    const [originLatitude, setOriginLatitude] = useState(null);
+    const [originLongitude, setOriginLongitude] = useState(null);
+    const [destinationLatitude, setDestinationLatitude] = useState(null);
+    const [destinationLongitude, setDestinationLongitude] = useState(null);
+
+    const fetchOriginSuggestions = async (query) => {
+        setOrigin(query);
+        if (query.length < 3) {
+            setOriginSuggestions([]);
+            return;
+        }
+        try {
+            const response = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`, {
+                headers: { 'User-Agent': 'TradeSetuApp/1.0' }
+            });
+            const data = await response.json();
+            setOriginSuggestions(data || []);
+        } catch (error) {
+            console.error('Error fetching origin suggestions:', error);
+        }
+    };
+
+    const fetchDestinationSuggestions = async (query) => {
+        setDestination(query);
+        if (query.length < 3) {
+            setDestinationSuggestions([]);
+            return;
+        }
+        try {
+            const response = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`, {
+                headers: { 'User-Agent': 'TradeSetuApp/1.0' }
+            });
+            const data = await response.json();
+            setDestinationSuggestions(data || []);
+        } catch (error) {
+            console.error('Error fetching destination suggestions:', error);
+        }
+    };
     const [deliveryFrom, setDeliveryFrom] = useState(format(new Date(), 'yyyy-MM-dd'));
     const [deliveryTo, setDeliveryTo] = useState(format(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'));
     const [deliveryBasis, setDeliveryBasis] = useState('');
@@ -324,6 +410,13 @@ const CreateNewContract = () => {
     const brokerForOptions = ['Buyer', 'Seller', 'Both'];
     const quantityUnitOptions = ['Kilo Gram', 'Quintal', 'Metric Ton', 'Litre'];
     const pricePerOptions = ['Kilo Gram', 'Quintal', 'Metric Ton', 'Litre'];
+    const brokerageUnitOptions = [
+        { value: 'kg', label: 'Per KG' },
+        { value: 'quintal', label: 'Per Quintal' },
+        { value: 'ton', label: 'Per Ton' },
+        { value: 'percentage', label: 'Percentage (%)' },
+        { value: 'fixed', label: 'Fixed Amount' }
+    ];
 
     // Dynamic Incoterm options based on transportation mode
     const incotermOptions = transportationType === 'Truck'
@@ -350,19 +443,14 @@ const CreateNewContract = () => {
     // Handle contract creation success/error
     useEffect(() => {
         if (createSuccess) {
-            Alert.alert('Success', 'Contract created successfully', [
-                {
-                    text: 'OK',
-                    onPress: () => {
-                        dispatch(resetCreateContract());
-                        navigation.goBack();
-                    }
-                }
-            ]);
+            showAlert('Success', 'Contract created successfully', 'success', () => {
+                dispatch(resetCreateContract());
+                navigation.goBack();
+            });
         }
 
         if (createError) {
-            Alert.alert('Error', createError || 'Failed to create contract');
+            showAlert('Error', createError || 'Failed to create contract', 'error');
         }
     }, [createSuccess, createError, dispatch, navigation]);
 
@@ -505,8 +593,10 @@ const CreateNewContract = () => {
         setSellerBrokerRep('');
         setBuyerBroker('');
         setBuyerBrokerRep('');
-        setBrokerage('');
-        setBrokeragePer('');
+        setSellerBrokerageAmount('');
+        setSellerBrokerageUnit('');
+        setBuyerBrokerageAmount('');
+        setBuyerBrokerageUnit('');
 
         // Reset commodities to single empty commodity
         setCommodities([{
@@ -764,7 +854,7 @@ const CreateNewContract = () => {
             const updatedCommodities = commodities.filter((_, i) => i !== index);
             setCommodities(updatedCommodities);
         } else {
-            Alert.alert('Error', 'At least one commodity is required');
+            showAlert('Error', 'At least one commodity is required', 'error');
         }
     };
 
@@ -881,7 +971,7 @@ const CreateNewContract = () => {
         } catch (error) {
             if (error.code !== 'E_PICKER_CANCELLED') {
                 console.log('Error picking file:', error);
-                Alert.alert('Error', 'Failed to pick file from gallery');
+                showAlert('Error', 'Failed to pick file from gallery', 'error');
             }
         }
     };
@@ -939,7 +1029,7 @@ const CreateNewContract = () => {
                 return deliveryValid;
 
             case 5: // Payment & Terms
-                return !!paymentTerm && !!freeTime && !!freeTimePer && !!demurrage && !!demurragePer;
+                return !!paymentTerm;
 
             default:
                 return true;
@@ -964,21 +1054,23 @@ const CreateNewContract = () => {
             setErrorSections(prev => ({ ...prev, [currentIndex]: false }));
 
             if (currentIndex < 5) {
-                toggleSection(currentIndex + 1);
+                const nextIndex = (currentIndex + 1) === 1 ? 2 : (currentIndex + 1);
+                toggleSection(nextIndex);
             } else {
                 // Submit contract
                 handleSubmit();
             }
         } else {
             setErrorSections(prev => ({ ...prev, [currentIndex]: true }));
-            Alert.alert('Validation Error', 'Please complete all required fields before proceeding');
+            showAlert('Validation Error', 'Please complete all required fields before proceeding', 'warning');
         }
     };
 
     // Handle Back
     const handleBack = () => {
         if (activeSection > 0) {
-            toggleSection(activeSection - 1);
+            const prevIndex = (activeSection - 1) === 1 ? 0 : (activeSection - 1);
+            toggleSection(prevIndex);
         }
     };
 
@@ -987,7 +1079,7 @@ const CreateNewContract = () => {
         // Validate all sections
         for (let i = 0; i <= 5; i++) {
             if (!validateSection(i)) {
-                Alert.alert('Validation Error', `Please complete all required fields in section ${i + 1}`);
+                showAlert('Validation Error', `Please complete all required fields in section ${i + 1}`, 'warning');
                 return;
             }
         }
@@ -1003,21 +1095,25 @@ const CreateNewContract = () => {
             seller_representative_id: sellerRep,
             seller_broker_id: sellerBroker || null,
             seller_broker_representative_id: sellerBrokerRep || null,
-            seller_brokerage_amount: brokerage ? parseFloat(brokerage) : null,
-            seller_brokerage_amount_unit: brokeragePer || null,
+            seller_brokerage_amount: sellerBrokerageAmount ? parseFloat(sellerBrokerageAmount) : null,
+            seller_brokerage_amount_unit: sellerBrokerageUnit || null,
 
             // Buyer details
             buyer_id: buyer,
             buyer_representative_id: buyerRep,
             buyer_broker_id: buyerBroker || null,
             buyer_broker_representative_id: buyerBrokerRep || null,
-            buyer_brokerage_amount: brokerage ? parseFloat(brokerage) : null,
-            buyer_brokerage_amount_unit: brokeragePer || null,
+            buyer_brokerage_amount: buyerBrokerageAmount ? parseFloat(buyerBrokerageAmount) : null,
+            buyer_brokerage_amount_unit: buyerBrokerageUnit || null,
 
             // Delivery
             incoterm,
             origin,
             destination,
+            origin_latitude: originLatitude ? parseFloat(originLatitude) : null,
+            origin_longitude: originLongitude ? parseFloat(originLongitude) : null,
+            destination_latitude: destinationLatitude ? parseFloat(destinationLatitude) : null,
+            destination_longitude: destinationLongitude ? parseFloat(destinationLongitude) : null,
             delivery_period_from: deliveryFrom,
             delivery_period_to: deliveryTo,
             delivery_basis: deliveryBasis,
@@ -1025,10 +1121,10 @@ const CreateNewContract = () => {
 
             // Payment & Terms
             payment_term: paymentTerm,
-            free_time: parseFloat(freeTime),
-            free_time_unit: freeTimePer,
-            demurrage: parseFloat(demurrage),
-            demurrage_unit: demurragePer,
+            free_time: freeTime ? parseFloat(freeTime) : null,
+            free_time_unit: freeTimePer || null,
+            demurrage: demurrage ? parseFloat(demurrage) : null,
+            demurrage_unit: demurragePer || null,
             others_terms: otherTerms || null,
 
             // Commodity details array (multiple commodities)
@@ -1089,8 +1185,9 @@ const CreateNewContract = () => {
                         <>
                             {/* Section 1: Entity & Broker Selection */}
                             <AccordionItem
-                                title="Entity & Broker Selection"
+                                title="Which Entity do you want to use.."
                                 index={0}
+                                stepNumber={1}
                                 expanded={activeSection === 0}
                                 completed={isSectionCompleted(0)}
                                 error={isSectionError(0)}
@@ -1098,7 +1195,8 @@ const CreateNewContract = () => {
                             >
                                 <BottomSheetDropdown
                                     icon={<Feather name="layers" size={18} color={COLORS.primary} />}
-                                    label="Select Your Entity *"
+                                    label="Select Your Entity"
+                                    required={true}
                                     placeholder="Select entity..."
                                     value={selectedEntity}
                                     options={entityOptions}
@@ -1107,7 +1205,8 @@ const CreateNewContract = () => {
 
                                 <BottomSheetDropdown
                                     icon={<Feather name="users" size={18} color={COLORS.info} />}
-                                    label="You are Broker for *"
+                                    label="You are Broker for"
+                                    required={activeTab === '1'}
                                     placeholder="Select..."
                                     value={brokerFor}
                                     options={brokerForOptions}
@@ -1116,6 +1215,7 @@ const CreateNewContract = () => {
                             </AccordionItem>
 
                             {/* Section 2: Transportation */}
+                            {/*
                             <AccordionItem
                                 title="Transportation Mode"
                                 index={1}
@@ -1126,26 +1226,31 @@ const CreateNewContract = () => {
                             >
                                 <BottomSheetDropdown
                                     icon={<Feather name="truck" size={18} color={COLORS.info} />}
-                                    label="Transportation By *"
+                                    label="Transportation By"
+                                    required={true}
                                     placeholder="Select transportation..."
                                     value={transportationType}
                                     options={transportationOptions}
                                     onSelect={handleTransportationChange}
                                 />
                             </AccordionItem>
+                            */}
 
                             {/* Section 3: Parties Details */}
                             <AccordionItem
                                 title="Parties Details"
                                 index={2}
+                                stepNumber={2}
                                 expanded={activeSection === 2}
                                 completed={isSectionCompleted(2)}
                                 error={isSectionError(2)}
                                 onToggle={toggleSection}
                             >
+                                <SubSectionHeader icon={<Feather name="users" size={16} color={COLORS.white} />} title="Seller & Buyer" />
                                 <BottomSheetDropdown
                                     icon={<Feather name="user" size={18} color={COLORS.primary} />}
-                                    label="Seller *"
+                                    label="Seller"
+                                    required={true}
                                     placeholder="Select seller..."
                                     value={seller}
                                     options={activeTab === '1' ? partyOptions : sellerOptions}
@@ -1160,7 +1265,8 @@ const CreateNewContract = () => {
                                 ) : (
                                     <BottomSheetDropdown
                                         icon={<Feather name="user-check" size={18} color={COLORS.primary} />}
-                                        label="Seller's Representative *"
+                                        label="Seller's Representative"
+                                        required={true}
                                         placeholder="Select representative..."
                                         value={sellerRep}
                                         options={sellerRepOptions}
@@ -1171,7 +1277,8 @@ const CreateNewContract = () => {
 
                                 <BottomSheetDropdown
                                     icon={<Feather name="user" size={18} color={COLORS.success} />}
-                                    label="Buyer *"
+                                    label="Buyer"
+                                    required={true}
                                     placeholder="Select buyer..."
                                     value={buyer}
                                     options={activeTab === '1' ? partyOptions : buyerOptions}
@@ -1186,7 +1293,8 @@ const CreateNewContract = () => {
                                 ) : (
                                     <BottomSheetDropdown
                                         icon={<Feather name="user-check" size={18} color={COLORS.success} />}
-                                        label="Buyer's Representative *"
+                                        label="Buyer's Representative"
+                                        required={true}
                                         placeholder="Select representative..."
                                         value={buyerRep}
                                         options={buyerRepOptions}
@@ -1197,9 +1305,11 @@ const CreateNewContract = () => {
 
                                 {activeTab === '1' && (
                                     <>
+                                        <SubSectionHeader icon={<Feather name="briefcase" size={16} color={COLORS.white} />} title="Broker Details" />
                                         <BottomSheetDropdown
                                             icon={<Feather name="briefcase" size={18} color={COLORS.warning} />}
-                                            label="Seller's Broker *"
+                                            label="Seller's Broker"
+                                            required={true}
                                             placeholder="Select broker..."
                                             value={sellerBroker}
                                             options={sellerBrokerOptions}
@@ -1214,7 +1324,8 @@ const CreateNewContract = () => {
                                         ) : (
                                             <BottomSheetDropdown
                                                 icon={<Feather name="user-check" size={18} color={COLORS.warning} />}
-                                                label="Seller's Broker Representative *"
+                                                label="Seller's Broker Representative"
+                                                required={true}
                                                 placeholder="Select representative..."
                                                 value={sellerBrokerRep}
                                                 options={sellerBrokerRepOptions}
@@ -1225,7 +1336,8 @@ const CreateNewContract = () => {
 
                                         <BottomSheetDropdown
                                             icon={<Feather name="briefcase" size={18} color={COLORS.secondary} />}
-                                            label="Buyer Broker *"
+                                            label="Buyer Broker"
+                                            required={true}
                                             placeholder="Select broker..."
                                             value={buyerBroker}
                                             options={buyerBrokerOptions}
@@ -1240,7 +1352,8 @@ const CreateNewContract = () => {
                                         ) : (
                                             <BottomSheetDropdown
                                                 icon={<Feather name="user-check" size={18} color={COLORS.secondary} />}
-                                                label="Buyer Broker Representative *"
+                                                label="Buyer Broker Representative"
+                                                required={true}
                                                 placeholder="Select representative..."
                                                 value={buyerBrokerRep}
                                                 options={buyerBrokerRepOptions}
@@ -1250,22 +1363,42 @@ const CreateNewContract = () => {
                                         )}
 
                                         <View style={{ marginBottom: 15 }}>
-                                            <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Brokerage Amount" />
+                                            <SubSectionHeader icon={<Feather name="dollar-sign" size={16} color={COLORS.white} />} title="Brokerage Details" />
+                                            <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Seller Brokerage Amount" />
                                             <CustomInput
-                                                placeholder="Enter amount..."
-                                                value={brokerage}
-                                                onChangeText={setBrokerage}
+                                                placeholder="Enter seller brokerage amount..."
+                                                value={sellerBrokerageAmount}
+                                                onChangeText={setSellerBrokerageAmount}
                                                 keyboardType="numeric"
                                             />
                                         </View>
 
                                         <BottomSheetDropdown
                                             icon={<Feather name="percent" size={18} color={COLORS.success} />}
-                                            label="Brokerage Per"
+                                            label="Seller Brokerage Unit"
                                             placeholder="Select unit..."
-                                            value={brokeragePer}
-                                            options={pricePerOptions}
-                                            onSelect={setBrokeragePer}
+                                            value={sellerBrokerageUnit}
+                                            options={brokerageUnitOptions}
+                                            onSelect={setSellerBrokerageUnit}
+                                        />
+
+                                        <View style={{ marginBottom: 15 }}>
+                                            <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Buyer Brokerage Amount" />
+                                            <CustomInput
+                                                placeholder="Enter buyer brokerage amount..."
+                                                value={buyerBrokerageAmount}
+                                                onChangeText={setBuyerBrokerageAmount}
+                                                keyboardType="numeric"
+                                            />
+                                        </View>
+
+                                        <BottomSheetDropdown
+                                            icon={<Feather name="percent" size={18} color={COLORS.success} />}
+                                            label="Buyer Brokerage Unit"
+                                            placeholder="Select unit..."
+                                            value={buyerBrokerageUnit}
+                                            options={brokerageUnitOptions}
+                                            onSelect={setBuyerBrokerageUnit}
                                         />
                                     </>
                                 )}
@@ -1275,6 +1408,7 @@ const CreateNewContract = () => {
                             <AccordionItem
                                 title="Commodity Details"
                                 index={3}
+                                stepNumber={3}
                                 expanded={activeSection === 3}
                                 completed={isSectionCompleted(3)}
                                 error={isSectionError(3)}
@@ -1292,7 +1426,7 @@ const CreateNewContract = () => {
                                                     onPress={() => removeCommodity(commIndex)}
                                                     style={{
                                                         padding: 8,
-                                                        backgroundColor: '#FFEBEE',
+                                                        backgroundColor: COLORS.redLight,
                                                         borderRadius: 8
                                                     }}
                                                 >
@@ -1304,7 +1438,8 @@ const CreateNewContract = () => {
                                         {/* Commodity Selection Section */}
                                         <BottomSheetDropdown
                                             icon={<Feather name="box" size={18} color={COLORS.primary} />}
-                                            label="Commodity *"
+                                            label="Commodity"
+                                            required={true}
                                             placeholder="Select commodity..."
                                             value={comm.commodity}
                                             options={commodityOptions}
@@ -1313,7 +1448,8 @@ const CreateNewContract = () => {
 
                                         <BottomSheetDropdown
                                             icon={<Feather name="grid" size={18} color={COLORS.info} />}
-                                            label="Subcategory *"
+                                            label="Subcategory"
+                                            required={true}
                                             placeholder="Select subcategory..."
                                             value={comm.subcategory}
                                             options={comm.subcategoryOptions}
@@ -1323,7 +1459,8 @@ const CreateNewContract = () => {
 
                                         <BottomSheetDropdown
                                             icon={<Feather name="tag" size={18} color={COLORS.success} />}
-                                            label="Variety (Jins) *"
+                                            label="Variety (Jins)"
+                                            required={true}
                                             placeholder="Select variety..."
                                             value={comm.variety}
                                             options={comm.varietyOptions}
@@ -1336,8 +1473,9 @@ const CreateNewContract = () => {
 
                                         {/* Specification & Rebate Section */}
                                         <BottomSheetDropdown
-                                            icon={<Feather name="file-text" size={18} color={COLORS.primary} />}
-                                            label="Specification & Rebate Schedule *"
+                                            icon={<Feather name="file-text" size={18} color={COLORS.secondary} />}
+                                            label="Specification & Rebate Schedule"
+                                            required={true}
                                             placeholder="Select option..."
                                             value={comm.specificationRebate}
                                             options={specificationOptions}
@@ -1347,7 +1485,8 @@ const CreateNewContract = () => {
                                         {comm.specificationRebate === 'QualityAndRebateScheduleList' && (
                                             <BottomSheetDropdown
                                                 icon={<Feather name="list" size={18} color={COLORS.info} />}
-                                                label="Select Quality Rebate Schedule *"
+                                                label="Select Quality Rebate Schedule"
+                                                required={true}
                                                 placeholder="Select schedule..."
                                                 value={comm.qualityRebateScheduleId}
                                                 options={qualityScheduleOptions}
@@ -1357,7 +1496,7 @@ const CreateNewContract = () => {
 
                                         {comm.specificationRebate === 'manual' && (
                                             <View style={{ marginBottom: 15 }}>
-                                                <LabelWithIcon icon={<Feather name="file-plus" size={18} color={COLORS.primary} />} label="Upload Specification File *" />
+                                                <LabelWithIcon icon={<Feather name="file-plus" size={18} color={COLORS.primary} />} label="Upload Specification File" required={true} />
                                                 <TouchableOpacity onPress={() => handleFilePick(commIndex)}>
                                                     <View pointerEvents="none">
                                                         <CustomInput
@@ -1377,7 +1516,7 @@ const CreateNewContract = () => {
 
                                         {/* Quantity Section */}
                                         <View style={{ marginBottom: 15 }}>
-                                            <LabelWithIcon icon={<Feather name="layers" size={18} color={COLORS.primary} />} label="Quantity *" />
+                                            <LabelWithIcon icon={<Feather name="layers" size={18} color={COLORS.primary} />} label="Quantity" required={true} />
                                             <CustomInput
                                                 placeholder="Enter quantity..."
                                                 value={comm.quantity}
@@ -1388,7 +1527,8 @@ const CreateNewContract = () => {
 
                                         <BottomSheetDropdown
                                             icon={<Feather name="minimize-2" size={18} color={COLORS.info} />}
-                                            label="Quantity Unit *"
+                                            label="Quantity Unit"
+                                            required={true}
                                             placeholder="Select unit..."
                                             value={comm.quantityUnit}
                                             options={quantityUnitOptions}
@@ -1396,7 +1536,7 @@ const CreateNewContract = () => {
                                         />
 
                                         <View style={{ marginBottom: 15 }}>
-                                            <LabelWithIcon icon={<Feather name="percent" size={18} color={COLORS.warning} />} label="Quantity Tolerance *" />
+                                            <LabelWithIcon icon={<Feather name="percent" size={18} color={COLORS.warning} />} label="Quantity Tolerance" required={true} />
                                             <CustomInput
                                                 placeholder="Enter tolerance (e.g., 5%)"
                                                 value={comm.quantityTolerance}
@@ -1409,7 +1549,7 @@ const CreateNewContract = () => {
 
                                         {/* Price Section */}
                                         <View style={{ marginBottom: 15 }}>
-                                            <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Price *" />
+                                            <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Price" required={true} />
                                             <CustomInput
                                                 placeholder="Enter price..."
                                                 value={comm.price}
@@ -1420,7 +1560,8 @@ const CreateNewContract = () => {
 
                                         <BottomSheetDropdown
                                             icon={<Feather name="corner-right-down" size={18} color={COLORS.success} />}
-                                            label="Price Per *"
+                                            label="Price Unit"
+                                            required={true}
                                             placeholder="Select unit..."
                                             value={comm.pricePer}
                                             options={pricePerOptions}
@@ -1446,7 +1587,7 @@ const CreateNewContract = () => {
                                         alignItems: 'center',
                                         justifyContent: 'center',
                                         padding: 15,
-                                        backgroundColor: '#E3F2FD',
+                                        backgroundColor: COLORS.blueLight,
                                         borderRadius: 10,
                                         borderWidth: 1,
                                         borderColor: COLORS.primary,
@@ -1463,42 +1604,81 @@ const CreateNewContract = () => {
 
                             {/* Section 5: Delivery Details */}
                             <AccordionItem
-                                title="Delivery Details"
+                                title=" Logistic  & Delivery "
                                 index={4}
+                                stepNumber={4}
                                 expanded={activeSection === 4}
                                 completed={isSectionCompleted(4)}
                                 error={isSectionError(4)}
                                 onToggle={toggleSection}
                             >
-                                <BottomSheetDropdown
-                                    icon={<Feather name="globe" size={18} color={COLORS.primary} />}
-                                    label="Incoterm *"
-                                    placeholder="Select incoterm..."
-                                    value={incoterm}
-                                    options={incotermOptions}
-                                    onSelect={setIncoterm}
-                                />
 
+                                <SubSectionHeader icon={<Feather name="map-pin" size={16} color={COLORS.white} />} title="Origin & Destination" />
                                 <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="map-pin" size={18} color={COLORS.info} />} label="Origin *" />
+                                    <LabelWithIcon icon={<Feather name="map-pin" size={18} color={COLORS.info} />} label="Origin / Loading Location " required={true} />
                                     <CustomInput
                                         placeholder="Enter origin..."
                                         value={origin}
-                                        onChangeText={setOrigin}
+                                        onChangeText={fetchOriginSuggestions}
                                     />
+                                    <Text style={{ ...FONTS.fontXs, color: COLORS.textLight, marginTop: -8, marginBottom: 12 }}>Type at least 3 characters to search</Text>
+                                    {originSuggestions.length > 0 && (
+                                        <View style={styles.suggestionsContainer}>
+                                            {originSuggestions.map((item) => (
+                                                <TouchableOpacity
+                                                    key={item.place_id}
+                                                    style={styles.suggestionItem}
+                                                    onPress={() => {
+                                                        setOrigin(item.display_name);
+                                                        setOriginLatitude(item.lat);
+                                                        setOriginLongitude(item.lon);
+                                                        setOriginSuggestions([]);
+                                                    }}
+                                                >
+                                                    <Feather name="map-pin" size={14} color={COLORS.textLight} style={{ marginRight: 8 }} />
+                                                    <Text style={styles.suggestionText} numberOfLines={2}>
+                                                        {item.display_name}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    )}
                                 </View>
 
                                 <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="map" size={18} color={COLORS.success} />} label="Destination *" />
+                                    <LabelWithIcon icon={<Feather name="map" size={18} color={COLORS.success} />} label="Destination / Unloading Location " required={true} />
                                     <CustomInput
                                         placeholder="Enter destination..."
                                         value={destination}
-                                        onChangeText={setDestination}
+                                        onChangeText={fetchDestinationSuggestions}
                                     />
+                                    <Text style={{ ...FONTS.fontXs, color: COLORS.textLight, marginTop: -8, marginBottom: 12 }}>Type at least 3 characters to search</Text>
+                                    {destinationSuggestions.length > 0 && (
+                                        <View style={styles.suggestionsContainer}>
+                                            {destinationSuggestions.map((item) => (
+                                                <TouchableOpacity
+                                                    key={item.place_id}
+                                                    style={styles.suggestionItem}
+                                                    onPress={() => {
+                                                        setDestination(item.display_name);
+                                                        setDestinationLatitude(item.lat);
+                                                        setDestinationLongitude(item.lon);
+                                                        setDestinationSuggestions([]);
+                                                    }}
+                                                >
+                                                    <Feather name="map-pin" size={14} color={COLORS.textLight} style={{ marginRight: 8 }} />
+                                                    <Text style={styles.suggestionText} numberOfLines={2}>
+                                                        {item.display_name}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    )}
                                 </View>
 
+                                <SubSectionHeader icon={<Feather name="calendar" size={16} color={COLORS.white} />} title="Delivery Period" />
                                 <View style={{ marginTop: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="calendar" size={18} color={COLORS.warning} />} label="Delivery Period From *" />
+                                    <LabelWithIcon icon={<Feather name="calendar" size={18} color={COLORS.warning} />} label="Delivery Period From" required={true} />
                                     <TouchableOpacity onPress={() => openDatePicker('from')}>
                                         <View pointerEvents="none">
                                             <CustomInput
@@ -1512,7 +1692,7 @@ const CreateNewContract = () => {
                                 </View>
 
                                 <View style={{ marginTop: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="calendar" size={18} color={COLORS.error} />} label="Delivery Period To *" />
+                                    <LabelWithIcon icon={<Feather name="calendar" size={18} color={COLORS.error} />} label="Delivery Period To" required={true} />
                                     <TouchableOpacity onPress={() => openDatePicker('to')}>
                                         <View pointerEvents="none">
                                             <CustomInput
@@ -1533,9 +1713,22 @@ const CreateNewContract = () => {
                                     </View>
                                 )}
 
+                                <SubSectionHeader icon={<Feather name="file-text" size={16} color={COLORS.white} />} title="Incoterm & Delivery Terms" />
+                                <BottomSheetDropdown
+                                    icon={<Feather name="globe" size={18} color={COLORS.primary} />}
+                                    label="Incoterm"
+                                    required={true}
+                                    placeholder="Select incoterm..."
+                                    value={incoterm}
+                                    options={incotermOptions}
+                                    onSelect={setIncoterm}
+                                />
+
+
                                 <BottomSheetDropdown
                                     icon={<Feather name="anchor" size={18} color={COLORS.primary} />}
-                                    label="Delivery Basis *"
+                                    label="Delivery Basis"
+                                    required={true}
                                     placeholder="Select basis..."
                                     value={deliveryBasis}
                                     options={deliveryBasisOptions}
@@ -1544,7 +1737,8 @@ const CreateNewContract = () => {
 
                                 <BottomSheetDropdown
                                     icon={<Feather name="check-circle" size={18} color={COLORS.success} />}
-                                    label="Final Quantity & Quality at *"
+                                    label="Final Quantity & Quality at"
+                                    required={true}
                                     placeholder="Select location..."
                                     value={finalQuantityQuality}
                                     options={finalQualityOptions}
@@ -1556,23 +1750,25 @@ const CreateNewContract = () => {
                             <AccordionItem
                                 title="Payment & Terms"
                                 index={5}
+                                stepNumber={5}
                                 expanded={activeSection === 5}
                                 completed={isSectionCompleted(5)}
                                 error={isSectionError(5)}
                                 onToggle={toggleSection}
                             >
                                 <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="credit-card" size={18} color={COLORS.primary} />} label="Payment Terms *" />
+                                    <LabelWithIcon icon={<Feather name="credit-card" size={18} color={COLORS.info} />} label="Payment Terms" required={true} />
                                     <CustomInput
-                                        placeholder="Enter payment terms..."
+                                        placeholder="e.g. 100% payment before delivery"
                                         value={paymentTerm}
                                         onChangeText={setPaymentTerm}
                                         multiline
                                     />
                                 </View>
 
+                                {/*
                                 <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="clock" size={18} color={COLORS.info} />} label="Free Time *" />
+                                    <LabelWithIcon icon={<Feather name="clock" size={18} color={COLORS.info} />} label="Free Time" required={true} />
                                     <CustomInput
                                         placeholder="Enter free time..."
                                         value={freeTime}
@@ -1583,7 +1779,8 @@ const CreateNewContract = () => {
 
                                 <BottomSheetDropdown
                                     icon={<Feather name="clock" size={18} color={COLORS.info} />}
-                                    label="Free Time Unit *"
+                                    label="Free Time Unit"
+                                    required={true}
                                     placeholder="Select unit..."
                                     value={freeTimePer}
                                     options={timeUnitOptions}
@@ -1591,7 +1788,7 @@ const CreateNewContract = () => {
                                 />
 
                                 <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="alert-circle" size={18} color={COLORS.danger} />} label="Demurrage *" />
+                                    <LabelWithIcon icon={<Feather name="alert-circle" size={18} color={COLORS.danger} />} label="Demurrage" required={true} />
                                     <CustomInput
                                         placeholder="Enter demurrage..."
                                         value={demurrage}
@@ -1602,17 +1799,19 @@ const CreateNewContract = () => {
 
                                 <BottomSheetDropdown
                                     icon={<Feather name="clock" size={18} color={COLORS.secondary} />}
-                                    label="Demurrage Unit *"
+                                    label="Demurrage Unit"
+                                    required={true}
                                     placeholder="Select unit..."
                                     value={demurragePer}
                                     options={timeUnitOptions}
                                     onSelect={setDemurragePer}
                                 />
+                                */}
 
                                 <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="file-text" size={18} color={COLORS.primary} />} label="Other Terms" />
+                                    <LabelWithIcon icon={<Feather name="file-text" size={18} color={COLORS.secondary} />} label="Other Terms & Conditions" />
                                     <CustomInput
-                                        placeholder="Enter other terms..."
+                                        placeholder="Free Time, Demurrage or any other T&C..."
                                         value={otherTerms}
                                         onChangeText={setOtherTerms}
                                         multiline
@@ -1666,7 +1865,7 @@ const CreateNewContract = () => {
             >
                 <View style={{
                     flex: 1,
-                    backgroundColor: 'rgba(0,0,0,0.6)',
+                    backgroundColor: COLORS.overlayDark,
                     justifyContent: 'center',
                     padding: 20
                 }}>
@@ -1695,7 +1894,7 @@ const CreateNewContract = () => {
                                 Please complete the following requirements to create a contract.
                             </Text>
                         </View>
-
+ 
                         <ScrollView style={{ marginBottom: 20, maxHeight: 400 }}>
                             {missingItems.map((item, index) => (
                                 <View key={index} style={{
@@ -1703,8 +1902,8 @@ const CreateNewContract = () => {
                                     padding: 20,
                                     borderRadius: 16, // Slightly more rounded
                                     borderWidth: 1,
-                                    borderColor: 'rgba(254, 68, 135, 0.1)', // Subtle primary border
-                                    backgroundColor: '#FFF5F8', // Beautiful subtle pink background
+                                    borderColor: COLORS.primaryAlpha, // Subtle primary border
+                                    backgroundColor: COLORS.pinkLight, // Beautiful subtle pink background
                                     // Soft colored shadow
                                     shadowColor: COLORS.primary,
                                     shadowOffset: { width: 0, height: 4 },
@@ -1747,7 +1946,7 @@ const CreateNewContract = () => {
                                             paddingVertical: 12,
                                             alignItems: 'center',
                                             width: '100%',
-                                            shadowColor: "rgba(0,0,0,0.05)",
+                                            shadowColor: COLORS.shadowLight,
                                             shadowOffset: { width: 0, height: 2 },
                                             shadowOpacity: 1,
                                             shadowRadius: 4,
@@ -1769,6 +1968,20 @@ const CreateNewContract = () => {
                     </View>
                 </View>
             </Modal>
+            {/* Custom Premium Alert */}
+            <CustomAlert
+                visible={alertVisible}
+                title={alertTitle}
+                message={alertMessage}
+                type={alertType}
+                onConfirm={() => {
+                    setAlertVisible(false);
+                    if (alertConfirmHandler) {
+                        alertConfirmHandler();
+                    }
+                }}
+            />
+
         </SafeAreaView>
     );
 };
@@ -1779,7 +1992,7 @@ const styles = StyleSheet.create({
         borderRadius: 12,
         marginBottom: 15,
         borderWidth: 1,
-        borderColor: '#E0E0E0',
+        borderColor: COLORS.grayLight,
         overflow: 'hidden',
     },
     accordionCardActive: {
@@ -1794,7 +2007,7 @@ const styles = StyleSheet.create({
         justifyContent: 'space-between',
         alignItems: 'center',
         padding: 16,
-        backgroundColor: '#F8F9FA',
+        backgroundColor: COLORS.offWhite,
     },
     accordionBody: {
         padding: 16,
@@ -1810,7 +2023,7 @@ const styles = StyleSheet.create({
         width: 28,
         height: 28,
         borderRadius: 14,
-        backgroundColor: '#E9ECEF',
+        backgroundColor: COLORS.grayBgLight,
         alignItems: 'center',
         justifyContent: 'center',
         marginRight: 12,
@@ -1836,7 +2049,7 @@ const styles = StyleSheet.create({
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: COLORS.overlay,
         justifyContent: 'flex-end',
     },
     modalContainer: {
@@ -1853,12 +2066,12 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 20,
         borderBottomWidth: 1,
-        borderBottomColor: '#E0E0E0',
+        borderBottomColor: COLORS.grayLight,
     },
     modalItem: {
         paddingVertical: 16,
         borderBottomWidth: 1,
-        borderBottomColor: '#F0F0F0',
+        borderBottomColor: COLORS.grayHeader,
     },
     bottomActions: {
         position: 'absolute',
@@ -1869,7 +2082,7 @@ const styles = StyleSheet.create({
         padding: 20,
         backgroundColor: COLORS.white,
         borderTopWidth: 1,
-        borderTopColor: '#E0E0E0',
+        borderTopColor: COLORS.grayLight,
         elevation: 10,
     },
     actionButton: {
@@ -1881,9 +2094,36 @@ const styles = StyleSheet.create({
     },
     sectionDivider: {
         height: 1,
-        backgroundColor: '#E5E5E5',
+        backgroundColor: COLORS.grayBorder,
         marginVertical: 20,
         marginHorizontal: -16,
+    },
+    suggestionsContainer: {
+        backgroundColor: COLORS.white,
+        borderColor: COLORS.borderColor || COLORS.grayLight,
+        borderWidth: 1,
+        borderRadius: 8,
+        marginTop: 5,
+        marginBottom: 15,
+        elevation: 3,
+        shadowColor: COLORS.black,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        zIndex: 1000,
+    },
+    suggestionItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 12,
+        paddingHorizontal: 15,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.grayHeader,
+    },
+    suggestionText: {
+        ...FONTS.font,
+        color: COLORS.title,
+        flex: 1,
     },
 });
 

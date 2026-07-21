@@ -1,7 +1,8 @@
 import React from 'react';
-import { Image, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import FeatherIcon from 'react-native-vector-icons/Feather';
-import { COLORS, FONTS, IMAGES, SIZES } from '../../constants/theme';
+import { COLORS, FONTS, SIZES } from '../../constants/theme';
+import UserAvatar from '../UserAvatar';
 
 const HeaderStyle3 = () => {
 
@@ -14,12 +15,9 @@ const HeaderStyle3 = () => {
                 paddingHorizontal:15,
             }}>
                 <View style={{flex:1,flexDirection:'row',alignItems:'center'}}>
-                    <Image
-                        source={IMAGES.user}
+                    <UserAvatar
+                        size={45}
                         style={{
-                            height:45,
-                            width:45,
-                            borderRadius:45,
                             marginRight:12,
                         }}
                     />

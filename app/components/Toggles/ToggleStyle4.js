@@ -1,23 +1,12 @@
-import React, { useState } from 'react';
-import { TouchableOpacity, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import React, { useState, useRef } from 'react';
+import { TouchableOpacity, View, Animated } from 'react-native';
 import { COLORS } from '../../constants/theme';
 
 const ToggleStyle4 = () => {
     
-
     const [active , setActive] = useState(false);
 
-    const offset = useSharedValue(0);
-    const toggleStyle = useAnimatedStyle(() => { 
-        return {
-            transform: [
-                { 
-                    translateX:  offset.value
-                }
-            ],
-        };
-    });
+    const offset = useRef(new Animated.Value(0)).current;
 
     return (
         <View
@@ -29,11 +18,10 @@ const ToggleStyle4 = () => {
             <TouchableOpacity
                 onPress={() => { 
                     setActive(!active);
-                    if(active){
-                        offset.value = withSpring(0)
-                    }else{
-                        offset.value = withSpring(30)
-                    }
+                    Animated.spring(offset, {
+                        toValue: active ? 0 : 30,
+                        useNativeDriver: true,
+                    }).start();
                 }}
                 style={[{
                     height:17,
@@ -43,7 +31,9 @@ const ToggleStyle4 = () => {
                 }]}
             >
                 <Animated.View
-                    style={[toggleStyle,{
+                    style={[{
+                        transform: [{ translateX: offset }]
+                    }, {
                         height:28,
                         width:28,
                         backgroundColor: active ? COLORS.primary : COLORS.white,

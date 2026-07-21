@@ -6,17 +6,8 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import {
-    Image,
-    SafeAreaView,
-    ScrollView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
-    ActivityIndicator,
-    Alert,
-} from 'react-native';
+import { Image, ScrollView, Text, TextInput, TouchableOpacity, View, ActivityIndicator, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { loginRequest, selectAuth, clearError } from '../../store';
 import CustomButton from '../../components/CustomButton';

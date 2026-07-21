@@ -8,6 +8,7 @@ import { registerApi } from '../../../../services/api/authApi';
 import { tokenStorage } from '../../../../services/storage/tokenStorage';
 import { userStorage } from '../../../../services/storage/userStorage';
 import { loginSuccess } from '../authSlice';
+import { extractErrorMessage } from '../../../../helpers/errorHelper';
 
 /**
  * Register Saga
@@ -28,7 +29,7 @@ function* registerSaga(action) {
     // No tokens are provided during registration
   } catch (error) {
     console.error('Register API Error:', error.response?.data || error.message);
-    const errorMessage = error.response?.data?.message || error.message || 'Registration failed';
+    const errorMessage = extractErrorMessage(error, 'Registration failed');
     yield put(registerFailure(errorMessage));
   }
 }

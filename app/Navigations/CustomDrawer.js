@@ -5,12 +5,22 @@ import FeatherIcon from 'react-native-vector-icons/Feather';
 import { useDispatch, useSelector } from 'react-redux';
 import { logoutRequest } from '../store/slices/auth/logout';
 import { useNavigation } from '@react-navigation/native';
+import DeviceInfo from 'react-native-device-info';
+import UserAvatar from '../components/UserAvatar';
 
 const CustomDrawer = ({ navigation }) => {
     const dispatch = useDispatch();
     const { user } = useSelector((state) => state.auth);
 
     const [activeSubmenu, setActiveSubmenu] = React.useState('');
+
+    const appVersion = React.useMemo(() => {
+        try {
+            return DeviceInfo.getVersion();
+        } catch (e) {
+            return '1.0.0';
+        }
+    }, []);
 
     const navItem = [
         {
@@ -49,13 +59,31 @@ const CustomDrawer = ({ navigation }) => {
         },
         {
             icon: "truck",
-            name: "Update Loading",
-            navigate: "UpdateLoading",
+            name: "Loading",
+            submenu: [
+                {
+                    name: "Add Loading",
+                    navigate: "AddLoading",
+                },
+                {
+                    name: "All Loading",
+                    navigate: "AllLoading",
+                },
+            ]
         },
         {
             icon: "refresh-cw",
-            name: "Update Unloading",
-            submenu: [
+            name: "Unloading",
+            submenu: (user?.role?.toLowerCase() === 'seller') ? [
+                {
+                    name: "All Unloading",
+                    navigate: "AllUnloading",
+                }
+            ] : [
+                {
+                    name: "All Unloading",
+                    navigate: "AllUnloading",
+                },
                 {
                     name: "Pre Unloading Details",
                     navigate: "PreUnloadingDetails",
@@ -92,6 +120,10 @@ const CustomDrawer = ({ navigation }) => {
             icon: "file-text",
             name: "Invoice",
             submenu: [
+                {
+                    name: "All Invoice",
+                    navigate: "AllInvoice",
+                },
                 {
                     name: "Send New Invoice",
                     navigate: "SendNewInvoice",
@@ -143,6 +175,20 @@ const CustomDrawer = ({ navigation }) => {
             ]
         },
         {
+            icon: "check-square",
+            name: "Contract Settlement",
+            submenu: [
+                {
+                    name: "Raise Settlement",
+                    navigate: "RaiseSettlement",
+                },
+                {
+                    name: "Settlement Requests",
+                    navigate: "SettlementRequests",
+                },
+            ]
+        },
+        {
             icon: "shield",
             name: "Quality & Rebate",
             submenu: [
@@ -157,10 +203,66 @@ const CustomDrawer = ({ navigation }) => {
             ]
         },
         {
-            icon: "heart",
-            name: "Wishlist",
-            navigate: "Wishlist",
+            icon: "truck",
+            name: "Transporter",
+            submenu: [
+                {
+                    name: "Add Transporter",
+                    navigate: "AddTransporter",
+                },
+                {
+                    name: "All Transporter",
+                    navigate: "AllTransporter",
+                },
+            ]
         },
+        {
+            icon: "send",
+            name: "Transport Request",
+            submenu: [
+                {
+                    name: "Add Transport Request",
+                    navigate: "AddTransportRequest",
+                },
+                {
+                    name: "All Transport Request",
+                    navigate: "AllTransportRequest",
+                },
+            ]
+        },
+        {
+            icon: "file",
+            name: "Bilty",
+            submenu: [
+                {
+                    name: "Bilty",
+                    navigate: "AllBilty",
+                }
+            ]
+        },
+        {
+            icon: "x-square",
+            name: "Cancel Requests",
+            submenu: [
+                {
+                    name: "Cancel Request",
+                    navigate: "CancelRequest",
+                },
+                {
+                    name: "Amend Request",
+                    navigate: "AmendRequest",
+                },
+                // {
+                //     name: "Settle Request",
+                //     navigate: "SettleRequest",
+                // },
+            ]
+        },
+        // {
+        //     icon: "heart",
+        //     name: "Wishlist",
+        //     navigate: "Wishlist",
+        // },
         // {
         //     icon: "repeat",
         //     name: "Orders",
@@ -171,11 +273,11 @@ const CustomDrawer = ({ navigation }) => {
         //     name: "My Cart",
         //     navigate: "Cart",
         // },
-        {
-            icon: "user",
-            name: "Profile",
-            navigate: "Account",
-        },
+        // {
+        //     icon: "user",
+        //     name: "Profile",
+        //     navigate: "Account",
+        // },
         {
             icon: "users",
             name: "User",
@@ -205,11 +307,6 @@ const CustomDrawer = ({ navigation }) => {
             name: "Terms & Conditions",
             navigate: "TermsAndConditions",
         },
-        {
-            icon: "log-out",
-            name: "Logout",
-            navigate: 'Onboarding',
-        },
     ]
 
     return (
@@ -225,17 +322,14 @@ const CustomDrawer = ({ navigation }) => {
                         marginBottom: 10,
                     }}
                 >
-                    <Image
+                    <UserAvatar
+                        size={50}
                         style={{
-                            height: 50,
-                            width: 50,
-                            marginRight: 10,
-                            borderRadius: 50,
+                            marginRight: 12,
                         }}
-                        source={IMAGES.user}
                     />
                     <View
-                        style={{ flex: 1 }}
+                        style={{ flex: 1, justifyContent: 'center' }}
                     >
                         <Text style={{ ...FONTS.h6, color: COLORS.title, top: 2 }}>{user?.name || user?.username || 'TradeSetu User'}</Text>
                         <Text style={{ ...FONTS.font, color: 'rgba(0,0,0,.6)' }}>{user?.email || user?.mobile || ''}</Text>
@@ -301,12 +395,35 @@ const CustomDrawer = ({ navigation }) => {
                 <View
                     style={{
                         paddingHorizontal: 20,
-                        paddingVertical: 30,
+                        paddingVertical: 24,
+                        borderTopWidth: 1,
+                        borderTopColor: COLORS.borderColor,
                         marginTop: 10,
                     }}
                 >
-                    <Text style={{ ...FONTS.fontLg, color: COLORS.title, marginBottom: 6 }}>Wedo Fashion Store</Text>
-                    <Text style={{ ...FONTS.font, color: 'rgba(0,0,0,.5)' }}>App Version 1.0</Text>
+                    <Text style={{ ...FONTS.h5, color: COLORS.secondary, fontWeight: '800', marginBottom: 4, letterSpacing: 0.2 }}>
+                        Trade<Text style={{ color: COLORS.primary }}>Setu</Text>
+                    </Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <View style={{
+                            backgroundColor: '#F5EFF3',
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 6,
+                            borderWidth: 0.8,
+                            borderColor: '#EFE2EC'
+                        }}>
+                            <Text style={{
+                                ...FONTS.fontXs,
+                                color: COLORS.secondary,
+                                fontSize: 10,
+                                fontWeight: '700',
+                                letterSpacing: 0.5
+                            }}>
+                                v{appVersion}
+                            </Text>
+                        </View>
+                    </View>
                 </View>
 
             </View>

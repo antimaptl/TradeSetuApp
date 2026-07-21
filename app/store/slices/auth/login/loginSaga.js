@@ -8,6 +8,7 @@ import { loginApi } from '../../../../services/api/authApi';
 import { tokenStorage } from '../../../../services/storage/tokenStorage';
 import { userStorage } from '../../../../services/storage/userStorage';
 import { loginSuccess as authLoginSuccess } from '../authSlice';
+import { extractErrorMessage } from '../../../../helpers/errorHelper';
 
 /**
  * Login Saga
@@ -16,6 +17,7 @@ import { loginSuccess as authLoginSuccess } from '../authSlice';
 function* loginSaga(action) {
   try {
     const response = yield call(loginApi, action.payload);
+    console.log('[LoginSaga] ✅ API Response:', JSON.stringify(response.data, null, 2));
     const { accessToken, sessionId, user } = response.data;
 
     // Save tokens to AsyncStorage
@@ -31,7 +33,9 @@ function* loginSaga(action) {
     // Update auth slice to mark user as logged in
     yield put(authLoginSuccess({ accessToken, sessionId, user }));
   } catch (error) {
-    const errorMessage = error.response?.data?.message || error.message || 'Login failed';
+    console.log('[LoginSaga] ❌ API Error:', JSON.stringify(error?.response?.data, null, 2));
+    console.log('[LoginSaga] ❌ Status:', error?.response?.status);
+    const errorMessage = extractErrorMessage(error, 'Login failed');
     yield put(loginFailure(errorMessage));
   }
 }

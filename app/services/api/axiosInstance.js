@@ -1,6 +1,9 @@
 import axios from 'axios';
+import { Alert } from 'react-native';
 import { tokenStorage } from '../storage/tokenStorage';
 import { API_CONFIG, AUTH_ENDPOINTS } from '../../constants/apiEndpoints';
+import { normalizeError } from '../../helpers/errorHelper';
+import { notifyOffline } from '../../context/NetworkContext';
 
 // Base API URL
 const BASE_URL = __DEV__
@@ -63,19 +66,35 @@ axiosInstance.interceptors.request.use(
 
     if (isFormData) {
       console.log(">>> Axios Interceptor: Detected FormData/Multipart request");
-
-      // Force remove any manually set Content-Type to let the browser/native layer handle it
-      if (config.headers['Content-Type']) {
-        console.log(">>> Removing existing Content-Type:", config.headers['Content-Type']);
+      if (config.headers && typeof config.headers.delete === 'function') {
+        config.headers.delete('Content-Type');
+        config.headers.delete('content-type');
+      } else if (config.headers) {
         delete config.headers['Content-Type'];
-      }
-      if (config.headers['content-type']) {
         delete config.headers['content-type'];
       }
-    } else if (config.data && !config.headers['Content-Type'] && !config.headers['content-type']) {
-      // If it's not FormData but has data, default to application/json
-      config.headers['Content-Type'] = 'application/json';
+    } else if (config.data) {
+      const hasContentType = (config.headers && typeof config.headers.has === 'function')
+        ? (config.headers.has('Content-Type') || config.headers.has('content-type'))
+        : (config.headers && (config.headers['Content-Type'] || config.headers['content-type']));
+        
+      if (!hasContentType && config.headers) {
+        if (typeof config.headers.set === 'function') {
+          config.headers.set('Content-Type', 'application/json');
+        } else {
+          config.headers['Content-Type'] = 'application/json';
+        }
+      }
     }
+
+    const fullUrl = `${config.baseURL || ''}${config.url}`;
+    console.log(`[AXIOS REQUEST] ${config.method.toUpperCase()} ${fullUrl}`);
+    console.log(`[AXIOS HEADERS]`, JSON.stringify(config.headers));
+    console.log(`[AXIOS DATA]`, JSON.stringify(config.data));
+    // Alert.alert(
+    //   "API Outgoing Call",
+    //   `Method: ${config.method.toUpperCase()}\nURL: ${fullUrl}\nHeaders: ${JSON.stringify(config.headers || {})}\nPayload: ${JSON.stringify(config.data || {})}`
+    // );
 
     return config;
   },
@@ -90,14 +109,47 @@ axiosInstance.interceptors.request.use(
  */
 axiosInstance.interceptors.response.use(
   (response) => {
+    console.log(`[AXIOS RESPONSE SUCCESS] ${response.config.method.toUpperCase()} ${response.config.url} Status: ${response.status}`);
     return response;
   },
   async (error) => {
-    const originalRequest = error.config;
+    console.error(`[AXIOS RESPONSE ERROR] ${error.config?.method?.toUpperCase()} ${error.config?.url} Status: ${error.response?.status} Message: ${error.message}`);
+    if (error.response?.data) {
+      console.error(`[AXIOS RESPONSE ERROR DATA]`, JSON.stringify(error.response.data));
+    }
 
-    // If error is not 401 or request has already been retried, reject
-    if (error.response?.status !== 401 || originalRequest._retry) {
-      return Promise.reject(error);
+    // Trigger offline UI immediately if we get a network error
+    const isNetworkError = !error.response && (error.message === 'Network Error' || error.code === 'ECONNABORTED');
+    if (isNetworkError) {
+      notifyOffline();
+    }
+
+    // Alert details to the mobile screen directly
+    // Alert.alert(
+    //   "API Call Failed",
+    //   `Endpoint: ${error.config?.url || 'N/A'}\nStatus: ${error.response?.status || 'No Response'}\nMessage: ${error.message}\nDetails: ${JSON.stringify(error.response?.data || {})}`
+    // );
+
+    // Intercept and normalize the error to make it user-friendly
+    const normalizedError = normalizeError(error);
+    const originalRequest = normalizedError.config;
+
+    // List of auth endpoints that should NEVER trigger a token refresh.
+    // A 401 from login/register means bad credentials, not an expired session.
+    const AUTH_SKIP_REFRESH_PATHS = [
+      AUTH_ENDPOINTS.LOGIN,
+      AUTH_ENDPOINTS.REGISTER,
+      AUTH_ENDPOINTS.LOGOUT,
+      AUTH_ENDPOINTS.REFRESH_TOKEN,
+    ];
+    const requestUrl = originalRequest?.url || '';
+    const isAuthEndpoint = AUTH_SKIP_REFRESH_PATHS.some(path =>
+      requestUrl.includes(path)
+    );
+
+    // If error is not 401, request was already retried, or it's an auth endpoint → reject immediately
+    if (normalizedError.response?.status !== 401 || originalRequest._retry || isAuthEndpoint) {
+      return Promise.reject(normalizedError);
     }
 
     // If already refreshing, queue this request
@@ -110,7 +162,7 @@ axiosInstance.interceptors.response.use(
           return axiosInstance(originalRequest);
         })
         .catch(err => {
-          return Promise.reject(err);
+          return Promise.reject(normalizeError(err));
         });
     }
 
@@ -146,14 +198,18 @@ axiosInstance.interceptors.response.use(
       return axiosInstance(originalRequest);
     } catch (refreshError) {
       console.error("!!! Refresh Token Error:", refreshError.response?.data || refreshError.message);
+      
+      // Normalize the refresh token error
+      const normalizedRefreshError = normalizeError(refreshError);
+      
       // Refresh failed - clear tokens and redirect to login
-      processQueue(refreshError, null);
+      processQueue(normalizedRefreshError, null);
       await tokenStorage.clearAll();
 
       // You can dispatch a logout action here if needed
       // store.dispatch(logout());
 
-      return Promise.reject(refreshError);
+      return Promise.reject(normalizedRefreshError);
     } finally {
       isRefreshing = false;
     }

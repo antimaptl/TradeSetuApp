@@ -1,7 +1,9 @@
 
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, ScrollView, TouchableOpacity, TextInput, Image, Platform, PermissionsAndroid, ActivityIndicator, Alert } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Image, Platform, PermissionsAndroid, ActivityIndicator, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
@@ -10,13 +12,12 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import uuid from 'react-native-uuid';
 import {
     getCategoriesRequest,
-    getSubcategoriesRequest,
-    getVarietiesRequest,
-    clearSubcategories,
-    clearVarieties,
     addQualityRebateScheduleRequest,
     resetAddQualityRebate,
 } from '../../store/slices/QualityandRebate/addQualityandRebate';
+import { getAllPartiesRequest } from '../../store/slices/party/allParty';
+import { showAlert, hideAlert } from '../../store/slices/alert/alertSlice';
+import IOSIndicator from '../../components/iOSIndicator';
 
 const LabelWithIcon = ({ icon, label, required }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
@@ -30,25 +31,26 @@ const LabelWithIcon = ({ icon, label, required }) => (
 const AddQualityandRebate = () => {
 
     const dispatch = useDispatch();
+    const navigation = useNavigation();
 
     // Redux state
     const {
         categories = [],
         isLoadingCategories,
-        subcategories = [],
-        isLoadingSubcategories,
-        varieties = [],
-        isLoadingVarieties,
         isAdding,
         addError,
         addSuccess,
     } = useSelector(state => state.addQualityandRebate);
 
+    const {
+        parties = [],
+        isLoading: isLoadingParties,
+    } = useSelector(state => state.allParty);
+
     const [form, setForm] = useState({
         name: '',
+        party: null,
         commodity: null,
-        subcategory: null,
-        variety: null,
     });
 
     const [mode, setMode] = useState('upload'); // 'upload' or 'manual'
@@ -58,64 +60,84 @@ const AddQualityandRebate = () => {
     ]);
 
     // Dropdown States
+    const [showPartyDropdown, setShowPartyDropdown] = useState(false);
     const [showCommodityDropdown, setShowCommodityDropdown] = useState(false);
-    const [showSubcatDropdown, setShowSubcatDropdown] = useState(false);
-    const [showVarietyDropdown, setShowVarietyDropdown] = useState(false);
 
-    // Fetch categories on mount
+    // Fetch parties on mount
     useEffect(() => {
-        dispatch(getCategoriesRequest());
+        dispatch(getAllPartiesRequest('active'));
     }, [dispatch]);
 
     // Handle add success
     useEffect(() => {
         if (addSuccess) {
-            Alert.alert('Success', 'Quality and Rebate Schedule added successfully!');
-            dispatch(resetAddQualityRebate());
+            dispatch(showAlert({
+                title: 'Success',
+                message: 'Quality and Rebate Schedule added successfully!',
+                type: 'success',
+                onConfirm: () => {
+                    dispatch(resetAddQualityRebate());
+                    navigation.navigate('AllQualityandRebate');
+                }
+            }));
+
+            // Auto navigate and dismiss alert after 3 seconds
+            const timer = setTimeout(() => {
+                dispatch(hideAlert()); // dismisses the alert
+                dispatch(resetAddQualityRebate());
+                navigation.navigate('AllQualityandRebate');
+            }, 3000);
+
             // Reset form
             setForm({
                 name: '',
+                party: null,
                 commodity: null,
-                subcategory: null,
-                variety: null,
             });
             setImageData([]);
             setTableRows([{ id: uuid.v4(), description: '', parameter: '', rebate: '' }]);
+
+            return () => clearTimeout(timer);
         }
-    }, [addSuccess, dispatch]);
+    }, [addSuccess, dispatch, navigation]);
 
     // Handle errors
     useEffect(() => {
         if (addError) {
-            Alert.alert('Error', addError);
-            dispatch(resetAddQualityRebate());
+            dispatch(showAlert({
+                title: 'Error',
+                message: addError,
+                type: 'error',
+                onConfirm: () => {
+                    dispatch(resetAddQualityRebate());
+                }
+            }));
         }
     }, [addError, dispatch]);
 
+    const handleSelectParty = (item) => {
+        setForm({ ...form, party: item, commodity: null });
+        setShowPartyDropdown(false);
+        // Load categories/commodities for the selected party's company ID
+        dispatch(getCategoriesRequest(item.company_id));
+    };
+
     const handleSelectCommodity = (item) => {
-        setForm({ ...form, commodity: item, subcategory: null, variety: null });
+        setForm({ ...form, commodity: item });
         setShowCommodityDropdown(false);
-        dispatch(clearSubcategories());
-        dispatch(getSubcategoriesRequest(item.id));
-    };
-
-    const handleSelectSubcat = (item) => {
-        setForm({ ...form, subcategory: item, variety: null });
-        setShowSubcatDropdown(false);
-        dispatch(clearVarieties());
-        dispatch(getVarietiesRequest(item.id));
-    };
-
-    const handleSelectVariety = (item) => {
-        setForm({ ...form, variety: item });
-        setShowVarietyDropdown(false);
     };
 
     const handleUpload = async () => {
         let options = { mediaType: 'photo', maxWidth: 500, maxHeight: 500, quality: 1 };
         launchImageLibrary(options, (response) => {
             if (!response.didCancel && response.assets) {
-                setImageData([...imageData, { id: uuid.v4(), image: response.assets[0].uri }]);
+                const asset = response.assets[0];
+                setImageData([...imageData, { 
+                    id: uuid.v4(), 
+                    image: asset.uri,
+                    type: asset.type,
+                    name: asset.fileName || `image_${Date.now()}.jpg`
+                }]);
             }
         });
     };
@@ -142,18 +164,16 @@ const AddQualityandRebate = () => {
             Alert.alert('Validation Error', 'Please enter schedule name');
             return;
         }
-        if (!form.commodity || !form.subcategory || !form.variety) {
-            Alert.alert('Validation Error', 'Please select commodity, subcategory, and variety');
+        if (!form.party) {
+            Alert.alert('Validation Error', 'Please select party');
+            return;
+        }
+        if (!form.commodity) {
+            Alert.alert('Validation Error', 'Please select commodity');
             return;
         }
 
-        let requestBody = {
-            schedule_name: form.name,
-            commodity_id: form.commodity.id,
-            subcategory_id: form.subcategory.id,
-            variety_id: form.variety.id,
-            upload_type: mode,
-        };
+        let requestPayload;
 
         if (mode === 'upload') {
             // Upload mode
@@ -161,7 +181,26 @@ const AddQualityandRebate = () => {
                 Alert.alert('Validation Error', 'Please upload at least one image');
                 return;
             }
-            requestBody.file_path = imageData[0].image; // Use first image
+
+            const formData = new FormData();
+            formData.append('schedule_name', form.name);
+            formData.append('party_id', form.party.id.toString());
+            formData.append('company_id', form.party.company_id.toString());
+            formData.append('commodity_id', form.commodity.id.toString());
+            formData.append('upload_type', mode);
+
+            const imageAsset = imageData[0];
+            const fileUri = imageAsset.image;
+            const fileType = imageAsset.type || 'image/jpeg';
+            const fileName = imageAsset.name || `image_${Date.now()}.jpg`;
+
+            formData.append('file_path', {
+                uri: fileUri,
+                type: fileType,
+                name: fileName,
+            });
+
+            requestPayload = formData;
         } else {
             // Manual mode
             const validRows = tableRows.filter(row => row.description && row.parameter && row.rebate);
@@ -170,16 +209,23 @@ const AddQualityandRebate = () => {
                 return;
             }
 
-            requestBody.file_path = null;
-            requestBody.details = validRows.map((row, index) => ({
-                description: row.description,
-                parameters_limit: row.parameter,
-                rebate_schedule: row.rebate,
-                row_order: index,
-            }));
+            requestPayload = {
+                schedule_name: form.name,
+                party_id: form.party.id,
+                company_id: form.party.company_id,
+                commodity_id: form.commodity.id,
+                upload_type: mode,
+                file_path: null,
+                details: validRows.map((row, index) => ({
+                    description: row.description,
+                    parameters_limit: row.parameter,
+                    rebate_schedule: row.rebate,
+                    row_order: index,
+                }))
+            };
         }
 
-        dispatch(addQualityRebateScheduleRequest(requestBody));
+        dispatch(addQualityRebateScheduleRequest(requestPayload));
     };
 
     return (
@@ -201,11 +247,51 @@ const AddQualityandRebate = () => {
                             />
                         </View>
 
-                        {/* Commodity Dropdown */}
+                        {/* Party Dropdown */}
                         <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<Feather name="package" size={18} color={COLORS.success} />} label="Commodity" />
+                            <LabelWithIcon icon={<Feather name="users" size={18} color={COLORS.primary} />} label="Party" required />
                             <TouchableOpacity
                                 style={[GlobalStyleSheet.formControl, { justifyContent: 'center' }]}
+                                onPress={() => setShowPartyDropdown(!showPartyDropdown)}
+                            >
+                                <Text style={{ ...FONTS.font, color: form.party ? COLORS.title : COLORS.label }}>
+                                    {form.party ? form.party.party_name : "Select Party"}
+                                </Text>
+                                <Feather name="chevron-down" size={20} color={COLORS.text} style={{ position: 'absolute', right: 15, top: 15 }} />
+                            </TouchableOpacity>
+                            {showPartyDropdown && (
+                                <View style={styles.dropdown}>
+                                    {isLoadingParties ? (
+                                        <View style={{ padding: 20, alignItems: 'center' }}>
+                                            <ActivityIndicator size="small" color={COLORS.primary} />
+                                        </View>
+                                    ) : parties.length > 0 ? (
+                                        parties.map((p) => (
+                                            <TouchableOpacity key={p.id} style={styles.dropdownItem} onPress={() => handleSelectParty(p)}>
+                                                <Text style={styles.dropdownText}>
+                                                    {p.party_name} {p.entity?.address ? `(${p.entity.address.trim()})` : ''}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        ))
+                                    ) : (
+                                        <View style={{ padding: 10 }}>
+                                            <Text style={{ ...FONTS.fontSm, color: COLORS.text, textAlign: 'center' }}>No parties found</Text>
+                                        </View>
+                                    )}
+                                </View>
+                            )}
+                        </View>
+
+                        {/* Commodity Dropdown */}
+                        <View style={GlobalStyleSheet.inputGroup}>
+                            <LabelWithIcon icon={<Feather name="package" size={18} color={COLORS.success} />} label="Commodity" required />
+                            <TouchableOpacity
+                                style={[
+                                    GlobalStyleSheet.formControl, 
+                                    { justifyContent: 'center' },
+                                    !form.party && { backgroundColor: '#f5f5f5', opacity: 0.6 }
+                                ]}
+                                disabled={!form.party}
                                 onPress={() => setShowCommodityDropdown(!showCommodityDropdown)}
                             >
                                 <Text style={{ ...FONTS.font, color: form.commodity ? COLORS.title : COLORS.label }}>
@@ -213,7 +299,7 @@ const AddQualityandRebate = () => {
                                 </Text>
                                 <Feather name="chevron-down" size={20} color={COLORS.text} style={{ position: 'absolute', right: 15, top: 15 }} />
                             </TouchableOpacity>
-                            {showCommodityDropdown && (
+                            {showCommodityDropdown && form.party && (
                                 <View style={styles.dropdown}>
                                     {isLoadingCategories ? (
                                         <View style={{ padding: 20, alignItems: 'center' }}>
@@ -228,74 +314,6 @@ const AddQualityandRebate = () => {
                                     ) : (
                                         <View style={{ padding: 10 }}>
                                             <Text style={{ ...FONTS.fontSm, color: COLORS.text, textAlign: 'center' }}>No commodities found</Text>
-                                        </View>
-                                    )}
-                                </View>
-                            )}
-                        </View>
-
-                        {/* Subcategory Dropdown */}
-                        <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<Feather name="layers" size={18} color={COLORS.info} />} label="Subcategory" />
-                            <TouchableOpacity
-                                style={[GlobalStyleSheet.formControl, !form.commodity && { backgroundColor: '#f0f0f0' }, { justifyContent: 'center' }]}
-                                disabled={!form.commodity}
-                                onPress={() => setShowSubcatDropdown(!showSubcatDropdown)}
-                            >
-                                <Text style={{ ...FONTS.font, color: form.subcategory ? COLORS.title : COLORS.label }}>
-                                    {form.subcategory ? form.subcategory.subcategory_name : "Select Subcategory"}
-                                </Text>
-                                <Feather name="chevron-down" size={20} color={COLORS.text} style={{ position: 'absolute', right: 15, top: 15 }} />
-                            </TouchableOpacity>
-                            {showSubcatDropdown && form.commodity && (
-                                <View style={styles.dropdown}>
-                                    {isLoadingSubcategories ? (
-                                        <View style={{ padding: 20, alignItems: 'center' }}>
-                                            <ActivityIndicator size="small" color={COLORS.primary} />
-                                        </View>
-                                    ) : subcategories.length > 0 ? (
-                                        subcategories.map((sub) => (
-                                            <TouchableOpacity key={sub.id} style={styles.dropdownItem} onPress={() => handleSelectSubcat(sub)}>
-                                                <Text style={styles.dropdownText}>{sub.subcategory_name}</Text>
-                                            </TouchableOpacity>
-                                        ))
-                                    ) : (
-                                        <View style={{ padding: 10 }}>
-                                            <Text style={{ ...FONTS.fontSm, color: COLORS.text, textAlign: 'center' }}>No subcategories found</Text>
-                                        </View>
-                                    )}
-                                </View>
-                            )}
-                        </View>
-
-                        {/* Variety Dropdown */}
-                        <View style={GlobalStyleSheet.inputGroup}>
-                            <LabelWithIcon icon={<Feather name="grid" size={18} color="#9C27B0" />} label="Variety / Jins" />
-                            <TouchableOpacity
-                                style={[GlobalStyleSheet.formControl, !form.subcategory && { backgroundColor: '#f0f0f0' }, { justifyContent: 'center' }]}
-                                disabled={!form.subcategory}
-                                onPress={() => setShowVarietyDropdown(!showVarietyDropdown)}
-                            >
-                                <Text style={{ ...FONTS.font, color: form.variety ? COLORS.title : COLORS.label }}>
-                                    {form.variety ? form.variety.variety_name : "Select Variety"}
-                                </Text>
-                                <Feather name="chevron-down" size={20} color={COLORS.text} style={{ position: 'absolute', right: 15, top: 15 }} />
-                            </TouchableOpacity>
-                            {showVarietyDropdown && form.subcategory && (
-                                <View style={styles.dropdown}>
-                                    {isLoadingVarieties ? (
-                                        <View style={{ padding: 20, alignItems: 'center' }}>
-                                            <ActivityIndicator size="small" color={COLORS.primary} />
-                                        </View>
-                                    ) : varieties.length > 0 ? (
-                                        varieties.map((v) => (
-                                            <TouchableOpacity key={v.id} style={styles.dropdownItem} onPress={() => handleSelectVariety(v)}>
-                                                <Text style={styles.dropdownText}>{v.variety_name}</Text>
-                                            </TouchableOpacity>
-                                        ))
-                                    ) : (
-                                        <View style={{ padding: 10 }}>
-                                            <Text style={{ ...FONTS.fontSm, color: COLORS.text, textAlign: 'center' }}>No varieties found</Text>
                                         </View>
                                     )}
                                 </View>
@@ -445,7 +463,7 @@ const AddQualityandRebate = () => {
                             }}
                         >
                             {isAdding ? (
-                                <ActivityIndicator size="small" color={COLORS.white} />
+                                <IOSIndicator size={20} color={COLORS.white} />
                             ) : (
                                 <Text style={{ ...FONTS.h6, color: COLORS.white }}>Submit Details</Text>
                             )}

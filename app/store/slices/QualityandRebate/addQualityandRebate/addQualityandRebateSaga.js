@@ -24,11 +24,11 @@ import {
  * Get Categories Saga
  * Handles fetching user commodity categories
  */
-function* getCategoriesSaga() {
+function* getCategoriesSaga(action) {
   try {
-    // Get company_id from auth state
+    // Get company_id from action payload or fallback to auth state
     const authState = yield select(state => state.auth);
-    const companyId = authState.user?.company_id;
+    const companyId = action.payload || authState.user?.company_id;
 
     if (!companyId) {
       throw new Error('Company ID not found');
@@ -38,7 +38,14 @@ function* getCategoriesSaga() {
     
     console.log('Get Categories API Response:', JSON.stringify(response.data, null, 2));
     
-    const categories = response.data.categories || response.data || [];
+    let categories = [];
+    if (response.data) {
+      if (Array.isArray(response.data.categories)) {
+        categories = response.data.categories;
+      } else if (Array.isArray(response.data)) {
+        categories = response.data;
+      }
+    }
 
     yield put(getCategoriesSuccess(categories));
   } catch (error) {
@@ -59,7 +66,14 @@ function* getSubcategoriesSaga(action) {
     
     console.log('Get Subcategories API Response:', JSON.stringify(response.data, null, 2));
     
-    const subcategories = response.data.subcategories || response.data || [];
+    let subcategories = [];
+    if (response.data) {
+      if (Array.isArray(response.data.subcategories)) {
+        subcategories = response.data.subcategories;
+      } else if (Array.isArray(response.data)) {
+        subcategories = response.data;
+      }
+    }
 
     yield put(getSubcategoriesSuccess(subcategories));
   } catch (error) {
@@ -80,7 +94,14 @@ function* getVarietiesSaga(action) {
     
     console.log('Get Varieties API Response:', JSON.stringify(response.data, null, 2));
     
-    const varieties = response.data.varieties || response.data || [];
+    let varieties = [];
+    if (response.data) {
+      if (Array.isArray(response.data.varieties)) {
+        varieties = response.data.varieties;
+      } else if (Array.isArray(response.data)) {
+        varieties = response.data;
+      }
+    }
 
     yield put(getVarietiesSuccess(varieties));
   } catch (error) {

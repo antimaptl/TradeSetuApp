@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import { COLORS, FONTS, IMAGES } from '../../constants/theme';
 import pic1 from '../../assets/images/product/pic1.jpg';
@@ -7,6 +8,7 @@ import Header from '../../layout/Header';
 import CheckoutItem from '../../components/CheckoutItem';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import DeliveryMap from './DeliveryMap';
+import UserAvatar from '../../components/UserAvatar';
 
 const CheckoutData = [
     {
@@ -60,14 +62,11 @@ const DeliveryTracking = () => {
                                     alignItems:'center',
                                 }}
                             >
-                                <Image
+                                <UserAvatar
+                                    size={43}
                                     style={{
-                                        height:43,
-                                        width:43,
-                                        borderRadius:40,
                                         marginRight:10,
                                     }}
-                                    source={IMAGES.user}
                                 />
                                 <View style={{flex:1}}>
                                     <Text style={{...FONTS.font,...FONTS.fontBold,color:COLORS.title,marginBottom:6}}>Thomas Djono</Text>

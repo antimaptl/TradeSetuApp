@@ -32,9 +32,11 @@ import {
 function* getAllInvoicesSaga() {
     try {
         const response = yield call(getAllInvoicesApi);
+        console.log('Get All Invoices API Response:', JSON.stringify(response.data || response, null, 2));
         const invoices = response.data || [];
         yield put(getAllInvoicesSuccess(invoices));
     } catch (error) {
+        console.error('Get All Invoices API Error:', error.response?.data || error.message);
         const errorMessage = error.response?.data?.message || error.message || 'Failed to fetch invoices';
         yield put(getAllInvoicesFailure(errorMessage));
     }

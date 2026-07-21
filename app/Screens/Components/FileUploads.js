@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTheme } from '@react-navigation/native';
-import { Image, SafeAreaView, ScrollView, Text, TouchableOpacity, View, PermissionsAndroid, Platform } from 'react-native';
+import { Image, ScrollView, Text, TouchableOpacity, View, PermissionsAndroid, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { launchImageLibrary } from 'react-native-image-picker';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import uuid from 'react-native-uuid';

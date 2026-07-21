@@ -1,20 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import {
-    SafeAreaView,
-    ScrollView,
-    Text,
-    View,
-    TouchableOpacity,
-    StyleSheet,
-    Platform,
-    TextInput,
-    Image,
-    Alert,
-    PermissionsAndroid,
-    Modal,
-    TouchableWithoutFeedback,
-    FlatList
-} from 'react-native';
+import { ScrollView, Text, View, TouchableOpacity, StyleSheet, Platform, TextInput, Image, Alert, PermissionsAndroid, Modal, TouchableWithoutFeedback, FlatList, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
@@ -24,9 +10,9 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
 import { useDispatch, useSelector } from 'react-redux';
 import { addVehicleChange, resetLoading } from '../../store/slices/LoadingAndUnloading/loadingSlice';
+import CustomAlert from '../../components/Modal/CustomAlert';
 
 const UpdateChangeInTruck = ({ navigation, route }) => {
-
     // Attempt to get contract from route params
     const { contract } = route.params || {};
 
@@ -55,7 +41,6 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
         }
     }, [loadingsList]);
 
-
     const onDateChange = (event, selectedDate) => {
         setShowDatePicker(Platform.OS === 'ios');
         if (selectedDate) {
@@ -69,22 +54,31 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
     const dispatch = useDispatch();
     const { success, error, loading } = useSelector((state) => state.loadingAndUnloading);
 
+    // Centralized Response Modal States
+    const [responseModalVisible, setResponseModalVisible] = useState(false);
+    const [responseModalSuccess, setResponseModalSuccess] = useState(false);
+    const [responseModalMessage, setResponseModalMessage] = useState('');
+
     useEffect(() => {
         if (success) {
-            Alert.alert("Success", "Vehicle Change Added Successfully!", [
-                {
-                    text: "OK", onPress: () => {
-                        dispatch(resetLoading());
-                        navigation.goBack();
-                    }
-                }
-            ]);
+            setResponseModalSuccess(true);
+            setResponseModalMessage("Vehicle Change Added Successfully!");
+            setResponseModalVisible(true);
         }
         if (error) {
-            Alert.alert("Error", typeof error === 'string' ? error : JSON.stringify(error));
-            dispatch(resetLoading());
+            setResponseModalSuccess(false);
+            setResponseModalMessage(typeof error === 'string' ? error : (error.message || JSON.stringify(error)));
+            setResponseModalVisible(true);
         }
-    }, [success, error, navigation, dispatch]);
+    }, [success, error]);
+
+    const handleCloseResponseModal = () => {
+        setResponseModalVisible(false);
+        dispatch(resetLoading());
+        if (responseModalSuccess) {
+            navigation.goBack();
+        }
+    };
 
     const handleSubmit = () => {
         // Validation
@@ -108,7 +102,7 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
         const payload = {
             truck_no: newTruckNo,
             driver_name: newDriverName,
-            driver_mobile_no: newDriverMobile, // API expects just the number string, typically
+            driver_mobile_no: newDriverMobile,
             quantity_shifted: parseFloat(qualityShifted) || 0,
             reason_for_change: reason,
             place_of_change: placeOfChange,
@@ -116,16 +110,14 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
         };
 
         console.log(`Submitting Vehicle Change for Loading ID ${loadingId} (JSON):`, JSON.stringify(payload, null, 2));
-
         dispatch(addVehicleChange({ id: loadingId, data: payload }));
-    }
+    };
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.backgroundColor }}>
             <Header titleLeft leftIcon={'back'} title={'Update Change in Truck'} />
 
             <ScrollView contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 15, paddingTop: 15 }}>
-
                 {/* Contract Summary Card */}
                 {contract && (
                     <View style={[GlobalStyleSheet.card, GlobalStyleSheet.shadow, { marginBottom: 20, backgroundColor: COLORS.white, borderRadius: 12 }]}>
@@ -165,7 +157,7 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
                             style={{
                                 flexDirection: 'row',
                                 alignItems: 'center',
-                                justifyContent: 'space-between',
+                                justifyContext: 'space-between',
                                 borderWidth: 1,
                                 borderColor: COLORS.borderColor,
                                 borderRadius: SIZES.radius,
@@ -179,7 +171,7 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
                                     ? `${selectedTruck.truck_no} - ${selectedTruck.driver_name || 'N/A'}`
                                     : "Select Old Truck"}
                             </Text>
-                            <Feather name="chevron-down" size={20} color={COLORS.text} />
+                            <Feather name="chevron-down" size={20} color={COLORS.text} style={{ marginLeft: 'auto' }} />
                         </TouchableOpacity>
                         {selectedTruck && (
                             <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginTop: 5, marginLeft: 2 }}>
@@ -217,6 +209,7 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
                             />
                         </View>
                     </View>
+
                     {/* New Truck & Quantity Row */}
                     <View style={{ flexDirection: 'row', gap: 15 }}>
                         <View style={[GlobalStyleSheet.inputGroup, { flex: 6 }]}>
@@ -258,20 +251,6 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
                     <View style={GlobalStyleSheet.inputGroup}>
                         <Text style={GlobalStyleSheet.label}>Driver Mobile No<Text style={{ color: COLORS.danger }}>*</Text></Text>
                         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <View style={{
-                                height: 48,
-                                backgroundColor: COLORS.input,
-                                borderWidth: 1,
-                                borderColor: COLORS.borderColor,
-                                borderRightWidth: 0,
-                                borderTopLeftRadius: SIZES.radius,
-                                borderBottomLeftRadius: SIZES.radius,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                paddingHorizontal: 12
-                            }}>
-                                <Text style={{ ...FONTS.font, color: COLORS.title }}>+91</Text>
-                            </View>
                             <View style={{ flex: 1 }}>
                                 <CustomInput
                                     placeholder="Enter Mobile Number"
@@ -279,7 +258,6 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
                                     onChangeText={setNewDriverMobile}
                                     keyboardType="phone-pad"
                                     maxLength={10}
-                                    style={{ borderTopLeftRadius: 0, borderBottomLeftRadius: 0 }}
                                 />
                             </View>
                         </View>
@@ -297,16 +275,15 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
                             onChangeText={setReason}
                         />
                     </View>
-
                 </View>
 
-
-                {/* Submit Button */}
+                {/* Submit Button with Loader & Disable features */}
                 <TouchableOpacity
                     onPress={handleSubmit}
+                    disabled={loading}
                     activeOpacity={0.8}
                     style={{
-                        backgroundColor: COLORS.primary,
+                        backgroundColor: loading ? COLORS.borderColor : COLORS.primary,
                         borderRadius: SIZES.radius,
                         paddingVertical: 16,
                         alignItems: 'center',
@@ -321,10 +298,15 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
                         marginBottom: 20
                     }}
                 >
-                    <Text style={{ ...FONTS.h6, color: COLORS.white }}>Submit Change</Text>
-                    <Feather name="arrow-right-circle" size={20} color={COLORS.white} />
+                    {loading ? (
+                        <ActivityIndicator size="small" color={COLORS.white} />
+                    ) : (
+                        <>
+                            <Text style={{ ...FONTS.h6, color: COLORS.white }}>Submit Change</Text>
+                            <Feather name="arrow-right-circle" size={20} color={COLORS.white} />
+                        </>
+                    )}
                 </TouchableOpacity>
-
             </ScrollView>
 
             {/* Date Picker */}
@@ -394,6 +376,13 @@ const UpdateChangeInTruck = ({ navigation, route }) => {
                 </View>
             </Modal>
 
+            {/* Centralized Response Modal */}
+            <CustomAlert
+                visible={responseModalVisible}
+                isSuccess={responseModalSuccess}
+                message={responseModalMessage}
+                onClose={handleCloseResponseModal}
+            />
         </SafeAreaView>
     );
 };

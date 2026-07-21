@@ -9,11 +9,7 @@ import { cancelContractApi } from '../../../../services/api/contract/cancelContr
 function* cancelContractSagaHandler(action) {
     try {
         const payload = action.payload;
-        // Support both direct ID (legacy) and object with { id, data }
-        const id = (typeof payload === 'object' && payload.id) ? payload.id : payload;
-        const data = (typeof payload === 'object' && payload.data) ? payload.data : {};
-
-        const response = yield call(cancelContractApi, id, data);
+        const response = yield call(cancelContractApi, payload);
         console.log('Cancel Contract API Response:', response.data);
 
         const cancelledContract = response.data.contract || response.data;

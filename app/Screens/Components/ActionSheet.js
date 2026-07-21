@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
-import { SafeAreaView, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Ripple from 'react-native-material-ripple';
 import RBSheet from 'react-native-raw-bottom-sheet';
 import { SvgXml } from 'react-native-svg';

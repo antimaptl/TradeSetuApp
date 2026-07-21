@@ -2,6 +2,7 @@ import React from 'react';
 import { Image, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '@react-navigation/native';
 import { COLORS, FONTS, SIZES } from '../constants/theme';
+import UserAvatar from './UserAvatar';
 
 const Chip = (props) => {
 
@@ -46,7 +47,7 @@ const Chip = (props) => {
                         width:26,
                     }]}
                 >
-                    {props.image &&
+                    {props.image ? (
                         <Image 
                             style={{
                                 height:'100%',
@@ -55,7 +56,9 @@ const Chip = (props) => {
                             }} 
                             source={props.image}
                         />
-                    }
+                    ) : props.useAvatar ? (
+                        <UserAvatar size={props.chipLarge ? 34 : (props.chipSmall ? 26 : 30)} />
+                    ) : null}
                     {props.icon}
                 </View>
                 <Text style={{...FONTS.font,color:props.darkMode ? COLORS.white : COLORS.title,lineHeight:18}}>{props.title}</Text>

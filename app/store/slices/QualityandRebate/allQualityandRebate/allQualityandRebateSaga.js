@@ -26,7 +26,14 @@ function* getAllSchedulesSaga() {
     
     console.log('Get All Schedules API Response:', JSON.stringify(response.data, null, 2));
     
-    const schedules = response.data.schedules || response.data || [];
+    let schedules = [];
+    if (response.data) {
+      if (Array.isArray(response.data.schedules)) {
+        schedules = response.data.schedules;
+      } else if (Array.isArray(response.data)) {
+        schedules = response.data;
+      }
+    }
 
     yield put(getAllSchedulesSuccess(schedules));
   } catch (error) {
@@ -64,9 +71,10 @@ function* updateScheduleSaga(action) {
 function* deleteScheduleSaga(action) {
   try {
     const scheduleId = action.payload;
-    yield call(deleteQualityRebateScheduleApi, scheduleId);
+    const response = yield call(deleteQualityRebateScheduleApi, scheduleId);
     
-    console.log('Delete Schedule Success:', scheduleId);
+    console.log('Delete Schedule API Response:', JSON.stringify(response.data || response, null, 2));
+    console.log('Delete Schedule Success ID:', scheduleId);
 
     yield put(deleteScheduleSuccess(scheduleId));
   } catch (error) {

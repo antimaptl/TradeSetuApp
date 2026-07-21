@@ -70,10 +70,54 @@ const allPartySlice = createSlice({
       // Remove the party from the list
       state.parties = state.parties.filter(p => p.id !== action.payload);
     },
-    deletePartyFailure: (state, action) => {
+     deletePartyFailure: (state, action) => {
       state.isDeleting = false;
       state.deleteError = action.payload;
       state.deleteSuccess = false;
+    },
+
+    // Approve party
+    approvePartyRequest: (state) => {
+      state.isUpdating = true;
+      state.updateError = null;
+      state.updateSuccess = false;
+    },
+    approvePartySuccess: (state, action) => {
+      state.isUpdating = false;
+      state.updateSuccess = true;
+      state.updateError = null;
+      // Update the party in the list
+      const index = state.parties.findIndex(p => p.id === action.payload.id);
+      if (index !== -1) {
+        state.parties[index] = action.payload;
+      }
+    },
+    approvePartyFailure: (state, action) => {
+      state.isUpdating = false;
+      state.updateError = action.payload;
+      state.updateSuccess = false;
+    },
+
+    // Reject party
+    rejectPartyRequest: (state) => {
+      state.isUpdating = true;
+      state.updateError = null;
+      state.updateSuccess = false;
+    },
+    rejectPartySuccess: (state, action) => {
+      state.isUpdating = false;
+      state.updateSuccess = true;
+      state.updateError = null;
+      // Update the party in the list
+      const index = state.parties.findIndex(p => p.id === action.payload.id);
+      if (index !== -1) {
+        state.parties[index] = action.payload;
+      }
+    },
+    rejectPartyFailure: (state, action) => {
+      state.isUpdating = false;
+      state.updateError = action.payload;
+      state.updateSuccess = false;
     },
 
     // Reset states
@@ -100,6 +144,12 @@ export const {
   deletePartyRequest,
   deletePartySuccess,
   deletePartyFailure,
+  approvePartyRequest,
+  approvePartySuccess,
+  approvePartyFailure,
+  rejectPartyRequest,
+  rejectPartySuccess,
+  rejectPartyFailure,
   resetUpdateParty,
   resetDeleteParty,
 } = allPartySlice.actions;

@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
-import { LayoutAnimation, SafeAreaView, ScrollView, View } from 'react-native';
+import { LayoutAnimation, ScrollView, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import Header from '../../layout/Header';
 import SwipeBox from '../../components/SwipeBox';
 import { COLORS } from '../../constants/theme';

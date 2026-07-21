@@ -2,7 +2,8 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import Header from '../../../layout/Header';
 import CustomNavigation from './CustomNavigation';
-import { SafeAreaView } from 'react-native';
+
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS } from '../../../constants/theme';
 
 const Home = () => {

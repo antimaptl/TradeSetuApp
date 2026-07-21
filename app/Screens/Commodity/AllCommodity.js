@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { StyleSheet, Text, View, SafeAreaView, ScrollView, TouchableOpacity, Modal, TouchableWithoutFeedback, Animated, Dimensions, Easing, Alert, ActivityIndicator, RefreshControl, TextInput } from 'react-native';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Modal, TouchableWithoutFeedback, Animated, Dimensions, Easing, Alert, ActivityIndicator, RefreshControl, TextInput, FlatList } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
@@ -7,11 +8,46 @@ import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import Feather from 'react-native-vector-icons/Feather';
 import { getAllCommoditiesRequest, deleteCommodityRequest, clearAllCommodityError, updateCommodityRequest } from '../../store/slices/commodity/allCommodity';
+import { getGenericCommodityListRequest } from '../../store/slices/commodity/genericCommodity/genericCommoditySlice';
+import IOSIndicator from '../../components/iOSIndicator';
+import CustomAlert from '../../components/Modal/CustomAlert';
+import FloatingButton from '../../components/Button/FloatingButton';
 
 const { width } = Dimensions.get('window');
 
-const EditableDetailItem = ({ label, value, field, fullWidth = false, editable = true, isEditing, editFormData, handleInputChange }) => {
+const EditableDetailItem = ({ label, value, field, fullWidth = false, editable = true, isEditing, editFormData, handleInputChange, onDropdownPress }) => {
     if (isEditing && editable && field) {
+        if (field === 'category_name') {
+            return (
+                <View style={{ marginBottom: 18, width: fullWidth ? '100%' : '48%' }}>
+                    <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 8, opacity: 0.7 }}>{label}</Text>
+                    <TouchableOpacity onPress={onDropdownPress} activeOpacity={0.8}>
+                        <View pointerEvents="none">
+                            <TextInput
+                                style={{
+                                    ...FONTS.font,
+                                    color: COLORS.title,
+                                    backgroundColor: '#FAFAFA',
+                                    borderWidth: 1,
+                                    borderColor: COLORS.borderColor,
+                                    borderRadius: 8,
+                                    paddingHorizontal: 12,
+                                    paddingVertical: 8,
+                                    height: 45
+                                }}
+                                value={editFormData?.[field] || ''}
+                                placeholder="Select Commodity"
+                                placeholderTextColor={COLORS.text}
+                            />
+                            <View style={{ position: 'absolute', right: 12, top: 12 }}>
+                                <Feather name="chevron-down" size={20} color={COLORS.text} />
+                            </View>
+                        </View>
+                    </TouchableOpacity>
+                </View>
+            );
+        }
+
         return (
             <View style={{ marginBottom: 18, width: fullWidth ? '100%' : '48%' }}>
                 <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 8, opacity: 0.7 }}>{label}</Text>
@@ -50,17 +86,35 @@ const AllCommodity = () => {
     const allCommodityState = useSelector((state) => state.allCommodity || {});
     const { commodities = [], isLoading = false, error = null } = allCommodityState;
 
+    // Redux generic commodity state
+    const genericCommodityState = useSelector((state) => state.genericCommodity || {});
+    const { commodities: genericCommodities = [], isLoading: fetchingGenericCommodities = false } = genericCommodityState;
+
     const [modalVisible, setModalVisible] = useState(false);
     const [selectedItem, setSelectedItem] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [editFormData, setEditFormData] = useState(null);
+    const [genericModalVisible, setGenericModalVisible] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+    const [alertConfig, setAlertConfig] = useState({
+        visible: false,
+        title: '',
+        message: '',
+        type: 'info',
+        onConfirm: () => { },
+        onCancel: () => { },
+        confirmText: '',
+    });
     const slideAnim = useRef(new Animated.Value(width)).current;
+    const prevLoading = useRef(isLoading);
 
     // Fetch commodities on mount
     useEffect(() => {
         console.log('AllCommodity mounted, fetching commodities...');
         dispatch(getAllCommoditiesRequest());
+        dispatch(getGenericCommodityListRequest());
     }, [dispatch]);
 
     // Log state changes
@@ -72,19 +126,87 @@ const AllCommodity = () => {
             commoditiesType: typeof commodities,
             isArray: Array.isArray(commodities)
         });
+        if (commodities && commodities.length > 0) {
+            console.log('ALL COMMODITIES DATA:', JSON.stringify(commodities, null, 2));
+        }
     }, [commodities, isLoading, error]);
 
-    // Handle error
+    // Handle API Response success / error tracking
     useEffect(() => {
-        if (error) {
-            Alert.alert('Error', error, [
-                {
-                    text: 'OK',
-                    onPress: () => dispatch(clearAllCommodityError()),
-                },
-            ]);
+        if (prevLoading.current && !isLoading) {
+            if (isSaving) {
+                setIsSaving(false);
+                if (error) {
+                    setAlertConfig({
+                        visible: true,
+                        title: 'Update Failed',
+                        message: error,
+                        type: 'error',
+                        onConfirm: () => {
+                            setAlertConfig(prev => ({ ...prev, visible: false }));
+                            dispatch(clearAllCommodityError());
+                        }
+                    });
+                } else {
+                    setAlertConfig({
+                        visible: true,
+                        title: 'Success',
+                        message: 'Commodity updated successfully',
+                        type: 'success',
+                        onConfirm: () => {
+                            setAlertConfig(prev => ({ ...prev, visible: false }));
+                            closeModal();
+                            dispatch(getAllCommoditiesRequest());
+                        }
+                    });
+                }
+            } else if (isDeleting) {
+                setIsDeleting(false);
+                if (error) {
+                    setAlertConfig({
+                        visible: true,
+                        title: 'Delete Failed',
+                        message: error,
+                        type: 'error',
+                        onConfirm: () => {
+                            setAlertConfig(prev => ({ ...prev, visible: false }));
+                            dispatch(clearAllCommodityError());
+                        }
+                    });
+                } else {
+                    setAlertConfig({
+                        visible: true,
+                        title: 'Deleted',
+                        message: 'Commodity deleted successfully',
+                        type: 'success',
+                        onConfirm: () => {
+                            setAlertConfig(prev => ({ ...prev, visible: false }));
+                            closeModal();
+                            dispatch(getAllCommoditiesRequest());
+                        }
+                    });
+                }
+            }
         }
-    }, [error, dispatch]);
+        prevLoading.current = isLoading;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isLoading, error, isSaving, isDeleting, dispatch]);
+
+    // Handle general error
+    useEffect(() => {
+        if (error && !isSaving && !isDeleting) {
+            setAlertConfig({
+                visible: true,
+                title: 'Error',
+                message: error,
+                type: 'error',
+                onConfirm: () => {
+                    setAlertConfig(prev => ({ ...prev, visible: false }));
+                    dispatch(clearAllCommodityError());
+                }
+            });
+        }
+    }, [error, isSaving, isDeleting, dispatch]);
 
     // Refresh handler
     const onRefresh = () => {
@@ -96,30 +218,33 @@ const AllCommodity = () => {
     // Delete handler
     const handleDelete = (commodityItem) => {
         if (!commodityItem || !commodityItem.variety_id) {
-            Alert.alert('Error', 'Invalid commodity ID');
+            setAlertConfig({
+                visible: true,
+                title: 'Error',
+                message: 'Invalid commodity ID',
+                type: 'error',
+                onConfirm: () => setAlertConfig(prev => ({ ...prev, visible: false }))
+            });
             return;
         }
 
-        console.log('Deleting commodity:', commodityItem);
+        console.log('Confirm delete commodity:', commodityItem);
 
-        Alert.alert(
-            'Delete Commodity',
-            `Are you sure you want to delete ${commodityItem.category_name} > ${commodityItem.subcategory_name} > ${commodityItem.variety_name}?`,
-            [
-                {
-                    text: 'Cancel',
-                    style: 'cancel',
-                },
-                {
-                    text: 'Delete',
-                    style: 'destructive',
-                    onPress: () => {
-                        dispatch(deleteCommodityRequest(commodityItem.variety_id));
-                        closeModal();
-                    },
-                },
-            ]
-        );
+        setAlertConfig({
+            visible: true,
+            title: 'Delete Commodity',
+            message: `Are you sure you want to delete ${commodityItem.category_name} > ${commodityItem.subcategory_name} > ${commodityItem.variety_name}?`,
+            type: 'confirm',
+            confirmText: 'Delete',
+            onConfirm: () => {
+                setAlertConfig(prev => ({ ...prev, visible: false }));
+                setIsDeleting(true);
+                dispatch(deleteCommodityRequest(commodityItem.variety_id));
+            },
+            onCancel: () => {
+                setAlertConfig(prev => ({ ...prev, visible: false }));
+            }
+        });
     };
 
     // Icon mapping based on commodity
@@ -140,7 +265,14 @@ const AllCommodity = () => {
     const formatDate = (dateString) => {
         if (!dateString) return '-';
         const date = new Date(dateString);
-        return date.toLocaleDateString('en-GB');
+        return date.toLocaleString('en-GB', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+        });
     };
 
     const openModal = (item) => {
@@ -188,21 +320,9 @@ const AllCommodity = () => {
     const handleSave = () => {
         if (!editFormData) return;
 
+        setIsSaving(true);
         // Dispatch update
         dispatch(updateCommodityRequest(editFormData));
-
-        // Show success message and refresh
-        Alert.alert(
-            "Success",
-            "Commodity updated successfully",
-            [{
-                text: "OK",
-                onPress: () => {
-                    closeModal();
-                    dispatch(getAllCommoditiesRequest());
-                }
-            }]
-        );
     };
 
     const handleInputChange = (key, value) => {
@@ -289,36 +409,7 @@ const AllCommodity = () => {
                 </ScrollView>
             )}
 
-            <View style={{ position: 'absolute', bottom: 30, right: 30 }}>
-                <TouchableOpacity
-                    activeOpacity={0.8}
-                    onPress={() => navigation.navigate('AddCommodity')}
-                    style={{
-                        height: 70,
-                        width: 70,
-                        backgroundColor: COLORS.primary,
-                        borderRadius: 20,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        shadowColor: COLORS.primary,
-                        shadowOffset: { width: 0, height: 10 },
-                        shadowOpacity: 0.5,
-                        shadowRadius: 10,
-                        elevation: 10,
-                    }}
-                >
-                    <View style={{
-                        height: 38,
-                        width: 38,
-                        backgroundColor: COLORS.white,
-                        borderRadius: 12,
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                    }}>
-                        <Feather name="plus" size={24} color={COLORS.primary} />
-                    </View>
-                </TouchableOpacity>
-            </View>
+            <FloatingButton onPress={() => navigation.navigate('AddCommodity')} />
 
             <Modal
                 animationType="fade"
@@ -373,11 +464,14 @@ const AllCommodity = () => {
                                         </View>
                                         <View style={{ flex: 1 }}>
                                             {isEditing ? (
-                                                <TextInput
-                                                    style={{ ...FONTS.h5, color: COLORS.title, fontSize: 18, borderBottomWidth: 1, borderBottomColor: COLORS.primary, paddingBottom: 2 }}
-                                                    value={editFormData?.category_name}
-                                                    onChangeText={(text) => handleInputChange('category_name', text)}
-                                                />
+                                                <TouchableOpacity onPress={() => setGenericModalVisible(true)} activeOpacity={0.8}>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: COLORS.primary, paddingBottom: 2 }}>
+                                                        <Text style={{ ...FONTS.h5, color: COLORS.title, fontSize: 18, marginRight: 5 }}>
+                                                            {editFormData?.category_name || 'Select Commodity'}
+                                                        </Text>
+                                                        <Feather name="chevron-down" size={16} color={COLORS.primary} />
+                                                    </View>
+                                                </TouchableOpacity>
                                             ) : (
                                                 <Text style={{ ...FONTS.h5, color: COLORS.title, fontSize: 18 }}>{selectedItem.category_name || selectedItem.name}</Text>
                                             )}
@@ -423,6 +517,7 @@ const AllCommodity = () => {
                                         isEditing={isEditing}
                                         editFormData={editFormData}
                                         handleInputChange={handleInputChange}
+                                        onDropdownPress={() => setGenericModalVisible(true)}
                                     />
                                     <EditableDetailItem
                                         label="Subcategory"
@@ -442,13 +537,13 @@ const AllCommodity = () => {
                                     />
                                     <EditableDetailItem
                                         label="Created At"
-                                        value={formatDate(selectedItem?.createdAt)}
+                                        value={formatDate(selectedItem?.created_at || selectedItem?.createdAt)}
                                         editable={false}
                                         isEditing={isEditing}
                                     />
                                     <EditableDetailItem
                                         label="Updated At"
-                                        value={formatDate(selectedItem?.updatedAt)}
+                                        value={formatDate(selectedItem?.updated_at || selectedItem?.updatedAt)}
                                         editable={false}
                                         isEditing={isEditing}
                                     />
@@ -476,9 +571,16 @@ const AllCommodity = () => {
                                                     elevation: 5,
                                                 }}
                                                 onPress={handleSave}
+                                                disabled={isSaving}
                                             >
-                                                <Feather name="check" size={18} color={COLORS.white} />
-                                                <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.white, fontSize: 15 }}>Save Changes</Text>
+                                                {isSaving ? (
+                                                    <IOSIndicator size={20} color={COLORS.white} />
+                                                ) : (
+                                                    <>
+                                                        <Feather name="check" size={18} color={COLORS.white} />
+                                                        <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.white, fontSize: 15 }}>Save Changes</Text>
+                                                    </>
+                                                )}
                                             </TouchableOpacity>
 
                                             <TouchableOpacity
@@ -537,9 +639,16 @@ const AllCommodity = () => {
                                                     gap: 8,
                                                 }}
                                                 onPress={() => handleDelete(selectedItem)}
+                                                disabled={isDeleting}
                                             >
-                                                <Feather name="trash-2" size={18} color="#ef4444" />
-                                                <Text style={{ ...FONTS.font, fontWeight: '700', color: '#ef4444', fontSize: 15 }}>Delete</Text>
+                                                {isDeleting ? (
+                                                    <IOSIndicator size={20} color="#ef4444" />
+                                                ) : (
+                                                    <>
+                                                        <Feather name="trash-2" size={18} color="#ef4444" />
+                                                        <Text style={{ ...FONTS.font, fontWeight: '700', color: '#ef4444', fontSize: 15 }}>Delete</Text>
+                                                    </>
+                                                )}
                                             </TouchableOpacity>
                                         </>
                                     )}
@@ -549,6 +658,82 @@ const AllCommodity = () => {
                     </Animated.View>
                 </View>
             </Modal>
+
+            {/* Modal for Generic Commodity Selection */}
+            <Modal
+                animationType="slide"
+                transparent={true}
+                visible={genericModalVisible}
+                onRequestClose={() => setGenericModalVisible(false)}
+            >
+                <TouchableWithoutFeedback onPress={() => setGenericModalVisible(false)}>
+                    <View style={{
+                        flex: 1,
+                        backgroundColor: 'rgba(0,0,0,0.5)',
+                        justifyContent: 'flex-end',
+                    }}>
+                        <View style={{
+                            backgroundColor: COLORS.white,
+                            borderTopLeftRadius: 20,
+                            borderTopRightRadius: 20,
+                            padding: 20,
+                            maxHeight: SIZES.height * 0.7,
+                        }}>
+                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
+                                <Text style={{ ...FONTS.h5, color: COLORS.title }}>Select Commodity</Text>
+                                <TouchableOpacity onPress={() => setGenericModalVisible(false)}>
+                                    <Feather name="x" size={24} color={COLORS.title} />
+                                </TouchableOpacity>
+                            </View>
+                            {fetchingGenericCommodities ? (
+                                <View style={{ padding: 20, alignItems: 'center' }}>
+                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                    <Text style={{ ...FONTS.font, color: COLORS.text, marginTop: 10 }}>Loading commodities...</Text>
+                                </View>
+                            ) : genericCommodities.length === 0 ? (
+                                <View style={{ padding: 20, alignItems: 'center' }}>
+                                    <Text style={{ ...FONTS.font, color: COLORS.text }}>No commodities available</Text>
+                                </View>
+                            ) : (
+                                <FlatList
+                                    data={genericCommodities}
+                                    keyExtractor={(item, index) => index.toString()}
+                                    renderItem={({ item }) => (
+                                        <TouchableOpacity
+                                            style={{
+                                                paddingVertical: 15,
+                                                borderBottomWidth: 1,
+                                                borderBottomColor: COLORS.borderColor
+                                            }}
+                                            onPress={() => {
+                                                setEditFormData(prev => ({
+                                                    ...prev,
+                                                    category_name: item.commodity_name || item.name || item.title
+                                                }));
+                                                setGenericModalVisible(false);
+                                            }}
+                                        >
+                                            <Text style={{ ...FONTS.font, color: COLORS.text }}>
+                                                {item.commodity_name || item.name || item.title}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    )}
+                                />
+                            )}
+                        </View>
+                    </View>
+                </TouchableWithoutFeedback>
+            </Modal>
+
+            <CustomAlert
+                visible={alertConfig.visible}
+                title={alertConfig.title}
+                message={alertConfig.message}
+                type={alertConfig.type}
+                onConfirm={alertConfig.onConfirm}
+                onCancel={alertConfig.onCancel}
+                confirmText={alertConfig.confirmText}
+            />
         </SafeAreaView>
     );
 };
