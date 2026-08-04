@@ -1,6 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-    SafeAreaView,
     ScrollView,
     Text,
     View,
@@ -45,6 +44,7 @@ import { getAllPartiesRequest } from '../../store/slices/party/allParty/allParty
 import { getAllEntitiesRequest } from '../../store/slices/entity/allEntity/allEntitySlice';
 import { getAllCommoditiesRequest } from '../../store/slices/commodity/allCommodity/allCommoditySlice';
 import { getAllContractsRequest } from '../../store/slices/contract/allContract/allContractSlice';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
@@ -656,7 +656,7 @@ const SendNewInvoice = () => {
                                     if (text.trim() !== '') {
                                         setHasSearched(true);
                                         const q = text.toLowerCase().trim();
-                                        const localMatches = (allContracts || []).filter(item => 
+                                        const localMatches = (allContracts || []).filter(item =>
                                             (item.contract_number || item.id || '').toString().toLowerCase().includes(q) ||
                                             (item.seller_name || item.seller || '').toLowerCase().includes(q) ||
                                             (item.buyer_name || item.buyer || '').toLowerCase().includes(q)
@@ -1232,12 +1232,12 @@ const SendNewInvoice = () => {
             <Modal visible={imagePickerModal} transparent animationType="fade" onRequestClose={() => setImagePickerModal(false)}>
                 <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
                     <TouchableOpacity style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} onPress={() => setImagePickerModal(false)} />
-                    
-                    <Animated.View style={{ 
-                        backgroundColor: COLORS.white, 
-                        borderRadius: 20, 
-                        padding: 24, 
-                        width: '100%', 
+
+                    <Animated.View style={{
+                        backgroundColor: COLORS.white,
+                        borderRadius: 20,
+                        padding: 24,
+                        width: '100%',
                         maxWidth: 340,
                         transform: [{ translateX: imagePickerAnim }],
                         shadowColor: '#000',
@@ -1276,14 +1276,14 @@ const SendNewInvoice = () => {
                             </TouchableOpacity>
                         </View>
 
-                        <TouchableOpacity 
-                            onPress={() => setImagePickerModal(false)} 
-                            style={{ 
-                                marginTop: 20, 
-                                paddingVertical: 12, 
-                                alignItems: 'center', 
-                                backgroundColor: '#F3F4F6', 
-                                borderRadius: 12 
+                        <TouchableOpacity
+                            onPress={() => setImagePickerModal(false)}
+                            style={{
+                                marginTop: 20,
+                                paddingVertical: 12,
+                                alignItems: 'center',
+                                backgroundColor: '#F3F4F6',
+                                borderRadius: 12
                             }}
                         >
                             <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '700', fontSize: 15 }}>Cancel</Text>
