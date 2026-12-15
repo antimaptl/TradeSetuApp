@@ -9,7 +9,7 @@ import {
   getTransportersRequest,
   getTransportersSuccess,
   getTransportersFailure
-} from '../../slices/transporter/transporterSlice';
+} from './transporterSlice';
 import { searchTransporterApi, createTransporterApi, getAllTransportersApi } from '../../../services/api/transporter/transporterApi';
 
 // Worker Saga: Search Transporters
@@ -36,7 +36,7 @@ function* handleSearchTransporter(action) {
 // Worker Saga: Add Transporter
 function* handleAddTransporter(action) {
   try {
-    const response = yield call(createTransporterApi, action.payload);
+    yield call(createTransporterApi, action.payload);
     yield put(addTransporterSuccess());
   } catch (error) {
     const message = error.response?.data?.message || 'Failed to add transporter';

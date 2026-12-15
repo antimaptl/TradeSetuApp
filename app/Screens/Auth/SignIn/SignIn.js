@@ -1,35 +1,25 @@
 import React from 'react';
 import { Image, ScrollView, Text, TouchableOpacity, View, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-// @ts-ignore
+import { Controller } from 'react-hook-form';
 import CustomButton from '../../../components/CustomButton';
-import { COLORS, FONTS, IMAGES } from '../../../constants/theme';
-// @ts-ignore
-import FeatherIcon from "react-native-vector-icons/Feather";
-// @ts-ignore
 import CustomInput from '../../../components/Input/CustomInput';
-// @ts-ignore
 import CustomAlert from '../../../components/Modal/CustomAlert';
+import { COLORS, FONTS, IMAGES } from '../../../constants/theme';
+import FeatherIcon from "react-native-vector-icons/Feather";
 import { styles } from './styles';
-import { SignInUIProps } from './types';
 
-const TypedCustomInput = CustomInput as any;
-const TypedCustomButton = CustomButton as any;
-const TypedCustomAlert = CustomAlert as any;
-
-export const SignInUI: React.FC<SignInUIProps> = ({
-    email,
-    setEmail,
-    password,
-    setPassword,
-    emailError,
-    setEmailError,
-    passwordError,
-    setPasswordError,
+/**
+ * SignInUI Presentational Component
+ * Pure UI View component consuming React Hook Form Controllers
+ */
+export const SignInUI = ({
+    control,
+    errors,
+    handleSubmit,
     isLoading,
     showAlert,
     error,
-    handleLogin,
     handleAlertConfirm,
     navigation,
 }) => {
@@ -44,6 +34,7 @@ export const SignInUI: React.FC<SignInUIProps> = ({
                     keyboardShouldPersistTaps="handled"
                 >
                     <View style={styles.container}>
+                        {/* Header Logo */}
                         <View style={styles.logoContainer}>
                             <Image
                                 style={styles.logo}
@@ -52,47 +43,54 @@ export const SignInUI: React.FC<SignInUIProps> = ({
                         </View>
                         <View style={styles.welcomeBlock}>
                             <Text style={{ ...FONTS.h3 }}>Welcome back!</Text>
-                            <Text style={{ ...FONTS.font }}>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor </Text>
+                            <Text style={{ ...FONTS.font }}>Please sign in to continue accessing TradeSetu platform</Text>
                         </View>
 
-                        {/* Email Address */}
-                        <TypedCustomInput
-                            label="Email Address"
-                            placeholder="Type Email Here"
-                            value={email}
-                            inputSize="lg"
-                            onChangeText={(text: string) => {
-                                setEmail(text);
-                                if (emailError) setEmailError('');
-                            }}
-                            errorMessage={emailError}
-                            keyboardType="email-address"
-                            autoCapitalize="none"
-                            icon={<FeatherIcon name="mail" size={20} color={'#8E24AA'} />}
-                            iconBackgroundColor="#F3E5F5"
-                            disabled={isLoading}
+                        {/* Email Address Field */}
+                        <Controller
+                            control={control}
+                            name="email"
+                            render={({ field: { onChange, value } }) => (
+                                <CustomInput
+                                    label="Email Address"
+                                    placeholder="Type Email Here"
+                                    value={value}
+                                    inputSize="lg"
+                                    onChangeText={onChange}
+                                    errorMessage={errors?.email?.message}
+                                    keyboardType="email-address"
+                                    autoCapitalize="none"
+                                    icon={<FeatherIcon name="mail" size={20} color={'#8E24AA'} />}
+                                    iconBackgroundColor="#F3E5F5"
+                                    disabled={isLoading}
+                                />
+                            )}
                         />
 
-                        {/* Password */}
-                        <TypedCustomInput
-                            label="Password"
-                            placeholder="Type Password Here"
-                            value={password}
-                            inputSize="lg"
-                            onChangeText={(text: string) => {
-                                setPassword(text);
-                                if (passwordError) setPasswordError('');
-                            }}
-                            errorMessage={passwordError}
-                            type="password"
-                            icon={<FeatherIcon name="lock" size={20} color={'#8E24AA'} />}
-                            iconBackgroundColor="#F3E5F5"
-                            disabled={isLoading}
+                        {/* Password Field */}
+                        <Controller
+                            control={control}
+                            name="password"
+                            render={({ field: { onChange, value } }) => (
+                                <CustomInput
+                                    label="Password"
+                                    placeholder="Type Password Here"
+                                    value={value}
+                                    inputSize="lg"
+                                    onChangeText={onChange}
+                                    errorMessage={errors?.password?.message}
+                                    type="password"
+                                    icon={<FeatherIcon name="lock" size={20} color={'#8E24AA'} />}
+                                    iconBackgroundColor="#F3E5F5"
+                                    disabled={isLoading}
+                                />
+                            )}
                         />
 
+                        {/* Action Buttons */}
                         <View style={styles.buttonContainer}>
-                            <TypedCustomButton
-                                onPress={handleLogin}
+                            <CustomButton
+                                onPress={handleSubmit}
                                 title={isLoading ? "Logging in..." : "Login"}
                                 inputSize="lg"
                                 disabled={isLoading}
@@ -105,6 +103,7 @@ export const SignInUI: React.FC<SignInUIProps> = ({
                             </View>
                         )}
 
+                        {/* Forgot Password */}
                         <View style={styles.resetPasswordRow}>
                             <Text style={{ ...FONTS.font }}>Forgot password?</Text>
                             <TouchableOpacity
@@ -114,9 +113,10 @@ export const SignInUI: React.FC<SignInUIProps> = ({
                             </TouchableOpacity>
                         </View>
 
+                        {/* Register Option */}
                         <View style={styles.registerContainer}>
                             <Text style={styles.registerPrompt}>Don’t have an account?</Text>
-                            <TypedCustomButton
+                            <CustomButton
                                 onPress={() => navigation.navigate('SignUp')}
                                 outline
                                 title="Register now"
@@ -126,7 +126,8 @@ export const SignInUI: React.FC<SignInUIProps> = ({
                 </ScrollView>
             </KeyboardAvoidingView>
 
-            <TypedCustomAlert
+            {/* Error Notification Alert */}
+            <CustomAlert
                 visible={showAlert}
                 type="error"
                 message={error || ''}
@@ -135,3 +136,5 @@ export const SignInUI: React.FC<SignInUIProps> = ({
         </SafeAreaView>
     );
 };
+
+export default SignInUI;

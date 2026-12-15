@@ -4,6 +4,7 @@ import { tokenStorage } from '../storage/tokenStorage';
 import { API_CONFIG, AUTH_ENDPOINTS } from '../../constants/apiEndpoints';
 import { normalizeError } from '../../helpers/errorHelper';
 import { notifyOffline } from '../../context/NetworkContext';
+import offlineQueueManager from './offlineQueueManager';
 
 // Base API URL
 const BASE_URL = __DEV__
@@ -122,6 +123,9 @@ axiosInstance.interceptors.response.use(
     const isNetworkError = !error.response && (error.message === 'Network Error' || error.code === 'ECONNABORTED');
     if (isNetworkError) {
       notifyOffline();
+      if (error.config && !error.config.skipOfflineQueue) {
+        offlineQueueManager.enqueueRequest(error.config);
+      }
     }
 
     // Alert details to the mobile screen directly

@@ -139,7 +139,7 @@ const AllBilty = () => {
             contractNumber: contractNo,
             seller: sellerName,
             buyer: buyerName,
-            status: contract.status || 'Active',
+            status: contract.status || 'N/A',
             bilties: bilties
         };
     });

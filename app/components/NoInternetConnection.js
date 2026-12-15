@@ -6,7 +6,7 @@ import { COLORS, FONTS } from '../constants/theme';
 import { useNetwork } from '../context/NetworkContext';
 
 const NoInternetConnection = () => {
-    const { checkConnection } = useNetwork();
+    const { checkConnection, queueCount } = useNetwork();
     const [isChecking, setIsChecking] = useState(false);
 
     const handleRetry = async () => {
@@ -31,7 +31,9 @@ const NoInternetConnection = () => {
 
                 <Text style={styles.title}>No Internet Connection</Text>
                 <Text style={styles.subtitle}>
-                    Please check your internet settings or cellular data and try again.
+                    {queueCount > 0
+                        ? `Offline Mode — ${queueCount} action(s) queued. They will automatically sync when connection is restored.`
+                        : 'Please check your internet settings or cellular data and try again.'}
                 </Text>
 
                 {/* Premium Button */}

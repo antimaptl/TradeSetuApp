@@ -31,7 +31,7 @@ import { default as cancelRequestsSaga } from '../slices/contract/cancelRequests
 import { default as amendRequestsSaga } from '../slices/contract/amendRequests/amendRequestsSaga';
 import { default as contractSettlementSaga } from '../slices/contract/contractSettlement/contractSettlementSaga';
 import { default as invoiceSaga } from '../slices/invoice/invoiceSaga';
-import transporterSaga from './transporter/transporterSaga';
+import transporterSaga from '../slices/transporter/transporterSaga';
 
 /**
  * Root Saga
