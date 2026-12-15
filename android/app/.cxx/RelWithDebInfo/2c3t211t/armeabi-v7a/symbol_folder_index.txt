@@ -1,0 +1,1 @@
+C:\MyProjects\TradeSetu\android\app\build\intermediates\cxx\RelWithDebInfo\2c3t211t\obj\armeabi-v7a

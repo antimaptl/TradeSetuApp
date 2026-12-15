@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Android build
+android/.gradle/
+android/build/
+android/app/build/
+
+# iOS dependencies
+ios/Pods/
+
+# Large files
+TradeSetu.zip
+
+# Signing credentials
+*.keystore
+*.jks
+
+# Environment files
+.env
+.env.*
+!.env.example
