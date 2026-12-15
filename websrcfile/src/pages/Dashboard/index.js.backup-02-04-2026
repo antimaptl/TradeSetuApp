@@ -1,0 +1,1051 @@
+import PropTypes from "prop-types";
+import React, { useState, useEffect } from "react";
+import { Container, Row, Col, Card, CardBody, Badge, Spinner, Table, Button } from "reactstrap";
+import { Link } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
+
+//Import Charts
+import { Doughnut, Bar } from "react-chartjs-2";
+import {
+  Chart as ChartJS,
+  ArcElement,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend
+} from 'chart.js';
+
+// Register ChartJS components
+ChartJS.register(
+  ArcElement,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend
+);
+
+//i18n
+import { withTranslation } from "react-i18next";
+
+// Import Redux actions
+import {
+  getDashboardStats,
+  getContractStats,
+  getPartyStats,
+  clearDashboardState,
+} from "store/actions";
+
+const Dashboard = props => {
+
+  //meta title
+  document.title = "Dashboard | TradeSetu";
+
+  const dispatch = useDispatch();
+
+  // Redux state
+  const {
+    dashboardStats,
+    contractStats,
+    partyStats,
+    loading,
+    contractLoading,
+    partyLoading,
+    error,
+  } = useSelector(state => state.Dashboard);
+
+  // Get user info from localStorage
+  const authUser = JSON.parse(localStorage.getItem("authUser") || "{}");
+  const userName = authUser.fullname || authUser.name || "User";
+
+  // Current date and time
+  const [currentTime, setCurrentTime] = useState(new Date());
+  const [autoRefresh, setAutoRefresh] = useState(false);
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Fetch dashboard data on mount
+  useEffect(() => {
+    dispatch(getDashboardStats());
+    dispatch(getContractStats());
+    dispatch(getPartyStats());
+
+    return () => {
+      dispatch(clearDashboardState());
+    };
+  }, [dispatch]);
+
+  // Auto-refresh every 15 minutes (900000 ms)
+  useEffect(() => {
+    if (!autoRefresh) return;
+
+    const refreshInterval = setInterval(() => {
+      dispatch(getDashboardStats());
+      dispatch(getContractStats());
+      dispatch(getPartyStats());
+    }, 900000);
+
+    return () => clearInterval(refreshInterval);
+  }, [dispatch, autoRefresh]);
+
+  const handleRefresh = () => {
+    dispatch(getDashboardStats());
+    dispatch(getContractStats());
+    dispatch(getPartyStats());
+  };
+
+  // Prepare Contract Status Chart Data
+  const getContractStatusChartData = () => {
+    if (!contractStats?.byStatus) return null;
+
+    const labels = contractStats.byStatus.map(item => item.status.charAt(0).toUpperCase() + item.status.slice(1));
+    const data = contractStats.byStatus.map(item => parseInt(item.count));
+    
+    return {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: [
+          'rgba(52, 195, 143, 0.8)',
+          'rgba(80, 165, 241, 0.8)',
+          'rgba(241, 180, 76, 0.8)',
+          'rgba(245, 105, 105, 0.8)',
+          'rgba(123, 97, 255, 0.8)',
+        ],
+        borderColor: [
+          'rgba(52, 195, 143, 1)',
+          'rgba(80, 165, 241, 1)',
+          'rgba(241, 180, 76, 1)',
+          'rgba(245, 105, 105, 1)',
+          'rgba(123, 97, 255, 1)',
+        ],
+        borderWidth: 2,
+      }]
+    };
+  };
+
+  // Prepare Unloading Status Chart Data
+  const getUnloadingStatusChartData = () => {
+    if (!dashboardStats?.unloadingsByStatus) return null;
+
+    const labels = dashboardStats.unloadingsByStatus.map(item => 
+      item.unloading_status.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')
+    );
+    const data = dashboardStats.unloadingsByStatus.map(item => parseInt(item.count));
+    
+    return {
+      labels,
+      datasets: [{
+        label: 'Unloading Status',
+        data,
+        backgroundColor: 'rgba(80, 165, 241, 0.6)',
+        borderColor: 'rgba(80, 165, 241, 1)',
+        borderWidth: 1,
+      }]
+    };
+  };
+
+  // Prepare Party by State Chart Data
+  const getPartyByStateChartData = () => {
+    if (!partyStats?.byState) return null;
+
+    const sortedStates = [...partyStats.byState]
+      .sort((a, b) => parseInt(b.count) - parseInt(a.count))
+      .slice(0, 5);
+
+    const labels = sortedStates.map(item => item.state);
+    const data = sortedStates.map(item => parseInt(item.count));
+    
+    return {
+      labels,
+      datasets: [{
+        label: 'Parties by State',
+        data,
+        backgroundColor: [
+          'rgba(102, 126, 234, 0.8)',
+          'rgba(118, 75, 162, 0.8)',
+          'rgba(52, 195, 143, 0.8)',
+          'rgba(237, 137, 54, 0.8)',
+          'rgba(250, 112, 154, 0.8)',
+        ],
+        borderColor: [
+          'rgba(102, 126, 234, 1)',
+          'rgba(118, 75, 162, 1)',
+          'rgba(52, 195, 143, 1)',
+          'rgba(237, 137, 54, 1)',
+          'rgba(250, 112, 154, 1)',
+        ],
+        borderWidth: 2,
+      }]
+    };
+  };
+
+  // Prepare Contract Type Chart Data
+  const getContractTypeChartData = () => {
+    if (!contractStats?.byType) return null;
+
+    const labels = contractStats.byType.map(item => item.type_of_contract.charAt(0).toUpperCase() + item.type_of_contract.slice(1));
+    const data = contractStats.byType.map(item => parseInt(item.count));
+    
+    return {
+      labels,
+      datasets: [{
+        data,
+        backgroundColor: [
+          'rgba(250, 112, 154, 0.8)',
+          'rgba(79, 172, 254, 0.8)',
+          'rgba(52, 195, 143, 0.8)',
+        ],
+        borderColor: [
+          'rgba(250, 112, 154, 1)',
+          'rgba(79, 172, 254, 1)',
+          'rgba(52, 195, 143, 1)',
+        ],
+        borderWidth: 2,
+      }]
+    };
+  };
+
+  const chartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom',
+      },
+    },
+  };
+
+  const barChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: false,
+      },
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          stepSize: 1,
+        },
+      },
+    },
+  };
+
+  const statsCards = [
+    {
+      title: "Total Contracts",
+      value: dashboardStats?.summary?.totalContracts || 0,
+      icon: "mdi mdi-file-document-outline",
+      iconBg: "primary",
+      gradient: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)",
+      link: "/contracts"
+    },
+    {
+      title: "Total Parties",
+      value: dashboardStats?.summary?.totalParties || 0,
+      icon: "mdi mdi-account-group-outline",
+      iconBg: "success",
+      gradient: "linear-gradient(135deg, #06a763 0%, #11998e 100%)",
+      link: "/party/all"
+    },
+    {
+      title: "Total Loadings",
+      value: dashboardStats?.summary?.totalLoadings || 0,
+      icon: "mdi mdi-truck-delivery-outline",
+      iconBg: "info",
+      gradient: "linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)",
+      link: "/loading-unloading"
+    },
+    {
+      title: "Total Unloadings",
+      value: dashboardStats?.summary?.totalUnloadings || 0,
+      icon: "mdi mdi-package-down",
+      iconBg: "warning",
+      gradient: "linear-gradient(135deg, #fa709a 0%, #fee140 100%)",
+      link: "/all-update-unloading"
+    },
+    {
+      title: "Total Invoices",
+      value: dashboardStats?.summary?.totalInvoices || 0,
+      icon: "mdi mdi-receipt-text-outline",
+      iconBg: "danger",
+      gradient: "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)",
+      link: "/contracts"
+    },
+  ];
+
+  const quickActions = [
+    {
+      id: 1,
+      title: "Create Contract",
+      description: "Generate new contract",
+      icon: "bx bxs-file-plus",
+      iconBg: "primary",
+      link: "/contract/create",
+    },
+    {
+      id: 2,
+      title: "Add Party",
+      description: "Register new party",
+      icon: "mdi mdi-account-plus",
+      iconBg: "success",
+      link: "/party/add",
+    },
+    {
+      id: 3,
+      title: "Send Invoice",
+      description: "Create new invoice",
+      icon: "mdi mdi-receipt",
+      iconBg: "info",
+      link: "/invoice/new",
+    },
+    {
+      id: 4,
+      title: "Add Commodity",
+      description: "Manage commodities",
+      icon: "mdi mdi-package-variant",
+      iconBg: "warning",
+      link: "/commodity/add",
+    },
+    {
+      id: 5,
+      title: "Loading Entry",
+      description: "Record consignment",
+      icon: "mdi mdi-truck-delivery",
+      iconBg: "danger",
+      link: "/loading-unloading",
+    },
+    {
+      id: 6,
+      title: "Quality & Rebate",
+      description: "Manage schedules",
+      icon: "mdi mdi-clipboard-check",
+      iconBg: "success",
+      link: "/quality-rebate/add",
+    },
+  ];
+
+  const getStatusBadgeColor = (status) => {
+    const statusLower = status?.toLowerCase() || '';
+    if (statusLower.includes('active')) return 'success';
+    if (statusLower.includes('pending')) return 'warning';
+    if (statusLower.includes('completed')) return 'info';
+    if (statusLower.includes('cancelled')) return 'danger';
+    return 'secondary';
+  };
+
+  return (
+    <React.Fragment>
+      <div className="page-content">
+        <Container fluid>
+
+          {/* Welcome Card */}
+          <Row>
+            <Col lg={12}>
+              <Card className="border-0 shadow-sm mb-4" style={{
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+              }}>
+                <CardBody className="py-4">
+                  <Row className="align-items-center">
+                    <Col md={8}>
+                      <h4 className="text-white mb-2">Welcome back, {userName}! 👋</h4>
+                      <p className="text-white-50 mb-0">
+                        Here's what's happening with your business today
+                      </p>
+                    </Col>
+                    <Col md={4} className="text-md-end mt-3 mt-md-0">
+                      <div className="text-white">
+                        <i className="mdi mdi-calendar-clock me-2"></i>
+                        {currentTime.toLocaleDateString('en-IN', { 
+                          weekday: 'long', 
+                          year: 'numeric', 
+                          month: 'long', 
+                          day: 'numeric' 
+                        })}
+                      </div>
+                      <div className="text-white mt-1">
+                        <i className="mdi mdi-clock-outline me-2"></i>
+                        {currentTime.toLocaleTimeString('en-IN')}
+                      </div>
+                    </Col>
+                  </Row>
+                </CardBody>
+              </Card>
+            </Col>
+          </Row>
+
+          {/* Stats Cards */}
+          {loading ? (
+            <div className="text-center py-5">
+              <Spinner color="primary" />
+              <p className="mt-2">Loading dashboard data...</p>
+            </div>
+          ) : error && !dashboardStats ? (
+            <Card className="border-0 shadow-sm">
+              <CardBody className="text-center py-5">
+                <div className="mb-4">
+                  <div className="avatar-lg mx-auto">
+                    <div className="avatar-title bg-soft-danger text-danger rounded-circle">
+                      <i className="mdi mdi-alert-circle-outline font-size-48"></i>
+                    </div>
+                  </div>
+                </div>
+                <h5 className="text-danger mb-3">Unable to Load Dashboard Data</h5>
+                <p className="text-muted mb-4">
+                  {typeof error === 'string' && (error.includes('500') || error.includes('Failed to fetch'))
+                    ? 'The server encountered an error. Please check your network connection and ensure the API server is running.'
+                    : typeof error === 'string' && (error.includes('Network Error') || error.includes('timeout'))
+                    ? 'Unable to connect to the server. Please check your network connection and ensure the API server is running.'
+                    : typeof error === 'string' ? error : 'An unexpected error occurred. Please try again.'}
+                </p>
+                <div className="d-flex gap-2 justify-content-center flex-wrap">
+                  <Button color="primary" onClick={handleRefresh}>
+                    <i className="mdi mdi-refresh me-1"></i>
+                    Try Again
+                  </Button>
+                  <Button color="secondary" outline onClick={() => window.location.reload()}>
+                    <i className="mdi mdi-reload me-1"></i>
+                    Reload Page
+                  </Button>
+                </div>
+                <div className="mt-4 pt-4 border-top">
+                  <h6 className="text-muted mb-3">Quick Actions</h6>
+                  <div className="d-flex gap-2 justify-content-center flex-wrap">
+                    <Link to="/entity/add" className="btn btn-sm btn-soft-primary">
+                      <i className="mdi mdi-office-building me-1"></i>
+                      Add Entity
+                    </Link>
+                    <Link to="/party/add" className="btn btn-sm btn-soft-success">
+                      <i className="mdi mdi-account-plus me-1"></i>
+                      Add Party
+                    </Link>
+                    <Link to="/commodity/add" className="btn btn-sm btn-soft-info">
+                      <i className="mdi mdi-package-variant me-1"></i>
+                      Add Commodity
+                    </Link>
+                    <Link to="/contract/create" className="btn btn-sm btn-soft-warning">
+                      <i className="mdi mdi-file-document-plus me-1"></i>
+                      Create Contract
+                    </Link>
+                  </div>
+                </div>
+              </CardBody>
+            </Card>
+          ) : (
+            <>
+              <Row>
+                <Col lg={12} className="mb-3">
+                  <div className="d-flex justify-content-between align-items-center">
+                    <h5 className="mb-0">Overview</h5>
+                    <div>
+                      <Button
+                        color="primary"
+                        size="sm"
+                        onClick={handleRefresh}
+                        className="me-2"
+                      >
+                        <i className="mdi mdi-refresh me-1"></i>
+                        Refresh
+                      </Button>
+                      <Button
+                        color={autoRefresh ? "success" : "secondary"}
+                        size="sm"
+                        onClick={() => setAutoRefresh(!autoRefresh)}
+                      >
+                        <i className={`mdi ${autoRefresh ? 'mdi-sync' : 'mdi-sync-off'} me-1`}></i>
+                        Auto Refresh
+                      </Button>
+                    </div>
+                  </div>
+                </Col>
+              </Row>
+
+              <Row>
+                {statsCards.map((stat, index) => (
+                  <Col xl key={index} className="col-md-6 col-xl mb-3">
+                    <Link to={stat.link} className="text-decoration-none">
+                      <Card 
+                        className="border-0 shadow-sm overflow-hidden h-100"
+                        style={{ 
+                          transition: 'all 0.3s ease',
+                          cursor: 'pointer'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.transform = 'translateY(-3px)';
+                          e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.1)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.transform = 'translateY(0)';
+                          e.currentTarget.style.boxShadow = '';
+                        }}
+                      >
+                        <div 
+                          style={{ 
+                            height: '3px',
+                            background: stat.gradient
+                          }}
+                        />
+                        <CardBody className="p-3">
+                          <div className="d-flex align-items-center">
+                            <div 
+                              className="rounded-circle d-flex align-items-center justify-content-center me-3"
+                              style={{
+                                background: stat.gradient,
+                                width: '48px',
+                                height: '48px',
+                                minWidth: '48px'
+                              }}
+                            >
+                              <i className={`${stat.icon} text-white font-size-20`}></i>
+                            </div>
+                            <div className="flex-grow-1">
+                              <p className="text-muted mb-1 font-size-12 text-uppercase" style={{ letterSpacing: '0.3px' }}>
+                                {stat.title}
+                              </p>
+                              <h4 className="mb-0 fw-bold" style={{ fontSize: '1.5rem' }}>
+                                {stat.value}
+                              </h4>
+                            </div>
+                          </div>
+                        </CardBody>
+                      </Card>
+                    </Link>
+                  </Col>
+                ))}
+              </Row>
+
+              {/* Quick Actions */}
+              <Row>
+                <Col lg={12}>
+                  <div className="mb-3">
+                    <h5 className="mb-0">Quick Actions</h5>
+                  </div>
+                </Col>
+              </Row>
+              <Row className="mb-4">
+                {quickActions.map((action) => (
+                  <Col lg={2} md={4} sm={6} key={action.id} className="mb-3">
+                    <Link to={action.link} className="text-decoration-none">
+                      <Card 
+                        className="border-0 shadow-sm h-100"
+                        style={{
+                          transition: 'all 0.3s ease',
+                          cursor: 'pointer'
+                        }}
+                        onMouseEnter={(e) => {
+                          e.currentTarget.style.transform = 'translateY(-3px)';
+                          e.currentTarget.style.boxShadow = '0 6px 16px rgba(0,0,0,0.1)';
+                        }}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.style.transform = 'translateY(0)';
+                          e.currentTarget.style.boxShadow = '';
+                        }}
+                      >
+                        <CardBody className="text-center p-3">
+                          <div 
+                            className="rounded-circle d-flex align-items-center justify-content-center mx-auto mb-2"
+                            style={{
+                              width: '48px',
+                              height: '48px',
+                              background: `rgba(${action.iconBg === 'primary' ? '102, 126, 234' : action.iconBg === 'success' ? '52, 195, 143' : action.iconBg === 'info' ? '80, 165, 241' : action.iconBg === 'warning' ? '241, 180, 76' : '245, 105, 105'}, 0.15)`
+                            }}
+                          >
+                            <i className={`${action.icon} text-${action.iconBg} font-size-20`}></i>
+                          </div>
+                          <h6 className="mb-1 font-size-13 fw-semibold">{action.title}</h6>
+                          <p className="text-muted mb-0 font-size-11">{action.description}</p>
+                        </CardBody>
+                      </Card>
+                    </Link>
+                  </Col>
+                ))}
+              </Row>
+
+              {/* Charts Row */}
+              <Row>
+                <Col lg={12} className="mb-3">
+                  <h5 className="mb-0">Analytics & Insights</h5>
+                </Col>
+              </Row>
+              <Row>
+                <Col lg={6} xl={3}>
+                  <Card className="border-0 shadow-sm card-height-100">
+                    <CardBody className="p-3">
+                      <div className="d-flex align-items-center mb-3">
+                        <div 
+                          className="rounded d-flex align-items-center justify-content-center me-2"
+                          style={{
+                            width: '40px',
+                            height: '40px',
+                            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+                          }}
+                        >
+                          <i className="mdi mdi-chart-donut text-white font-size-18"></i>
+                        </div>
+                        <div className="flex-grow-1">
+                          <h6 className="mb-0 font-size-14 fw-semibold">Contract Status</h6>
+                        </div>
+                      </div>
+                      {contractLoading ? (
+                        <div className="text-center py-5">
+                          <Spinner color="primary" size="sm" />
+                        </div>
+                      ) : getContractStatusChartData() ? (
+                        <>
+                          <div style={{ height: '200px' }}>
+                            <Doughnut 
+                              data={getContractStatusChartData()} 
+                              options={chartOptions}
+                            />
+                          </div>
+                          {contractStats && (
+                            <div className="mt-3 pt-3 border-top">
+                              <Row className="text-center">
+                                <Col xs={6} className="border-end">
+                                  <p className="text-muted text-truncate mb-1">Total</p>
+                                  <h5 className="mb-0">{contractStats.totalContracts}</h5>
+                                </Col>
+                                <Col xs={6}>
+                                  <p className="text-muted text-truncate mb-1">This Month</p>
+                                  <h5 className="mb-0 text-success">+{contractStats.contractsThisMonth}</h5>
+                                </Col>
+                              </Row>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-muted text-center py-5">No data available</p>
+                      )}
+                    </CardBody>
+                  </Card>
+                </Col>
+
+                <Col lg={6} xl={3}>
+                  <Card className="border-0 shadow-sm card-height-100">
+                    <CardBody className="p-3">
+                      <div className="d-flex align-items-center mb-3">
+                        <div 
+                          className="rounded d-flex align-items-center justify-content-center me-2"
+                          style={{
+                            width: '40px',
+                            height: '40px',
+                            background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)'
+                          }}
+                        >
+                          <i className="mdi mdi-chart-pie text-white font-size-18"></i>
+                        </div>
+                        <div className="flex-grow-1">
+                          <h6 className="mb-0 font-size-14 fw-semibold">Contract Type</h6>
+                        </div>
+                      </div>
+                      {contractLoading ? (
+                        <div className="text-center py-5">
+                          <Spinner color="primary" size="sm" />
+                        </div>
+                      ) : getContractTypeChartData() ? (
+                        <>
+                          <div style={{ height: '200px' }}>
+                            <Doughnut 
+                              data={getContractTypeChartData()} 
+                              options={chartOptions}
+                            />
+                          </div>
+                          <div className="mt-3 pt-3 border-top">
+                            <div className="text-center">
+                              <p className="text-muted mb-0">
+                                Purchase & Sale Distribution
+                              </p>
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="text-muted text-center py-5">No data available</p>
+                      )}
+                    </CardBody>
+                  </Card>
+                </Col>
+
+                <Col lg={6} xl={3}>
+                  <Card className="border-0 shadow-sm card-height-100">
+                    <CardBody className="p-3">
+                      <div className="d-flex align-items-center mb-3">
+                        <div 
+                          className="rounded d-flex align-items-center justify-content-center me-2"
+                          style={{
+                            width: '40px',
+                            height: '40px',
+                            background: 'linear-gradient(135deg, #4facfe 0%, #00f2fe 100%)'
+                          }}
+                        >
+                          <i className="mdi mdi-chart-bar text-white font-size-18"></i>
+                        </div>
+                        <div className="flex-grow-1">
+                          <h6 className="mb-0 font-size-14 fw-semibold">Unloading Status</h6>
+                        </div>
+                      </div>
+                      {loading ? (
+                        <div className="text-center py-5">
+                          <Spinner color="primary" size="sm" />
+                        </div>
+                      ) : getUnloadingStatusChartData() ? (
+                        <div style={{ height: '260px' }}>
+                          <Bar 
+                            data={getUnloadingStatusChartData()} 
+                            options={barChartOptions}
+                          />
+                        </div>
+                      ) : (
+                        <p className="text-muted text-center py-5">No data available</p>
+                      )}
+                    </CardBody>
+                  </Card>
+                </Col>
+
+                <Col lg={6} xl={3}>
+                  <Card className="border-0 shadow-sm card-height-100">
+                    <CardBody className="p-3">
+                      <div className="d-flex align-items-center mb-3">
+                        <div 
+                          className="rounded d-flex align-items-center justify-content-center me-2"
+                          style={{
+                            width: '40px',
+                            height: '40px',
+                            background: 'linear-gradient(135deg, #06a763 0%, #11998e 100%)'
+                          }}
+                        >
+                          <i className="mdi mdi-map-marker-radius text-white font-size-18"></i>
+                        </div>
+                        <div className="flex-grow-1">
+                          <h6 className="mb-0 font-size-14 fw-semibold">Top States</h6>
+                        </div>
+                      </div>
+                      {partyLoading ? (
+                        <div className="text-center py-5">
+                          <Spinner color="primary" size="sm" />
+                        </div>
+                      ) : getPartyByStateChartData() ? (
+                        <>
+                          <div style={{ height: '200px' }}>
+                            <Bar 
+                              data={getPartyByStateChartData()} 
+                              options={barChartOptions}
+                            />
+                          </div>
+                          {partyStats && (
+                            <div className="mt-3 pt-3 border-top">
+                              <Row className="text-center">
+                                <Col xs={6} className="border-end">
+                                  <p className="text-muted text-truncate mb-1">Total</p>
+                                  <h5 className="mb-0">{partyStats.totalParties}</h5>
+                                </Col>
+                                <Col xs={6}>
+                                  <p className="text-muted text-truncate mb-1">This Month</p>
+                                  <h5 className="mb-0 text-success">+{partyStats.partiesThisMonth}</h5>
+                                </Col>
+                              </Row>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <p className="text-muted text-center py-5">No data available</p>
+                      )}
+                    </CardBody>
+                  </Card>
+                </Col>
+              </Row>
+
+              {/* Recent Activity */}
+              <Row>
+                <Col lg={6}>
+                  <Card className="border-0 shadow-sm mb-4">
+                    <CardBody>
+                      <div className="d-flex align-items-center justify-content-between mb-3">
+                        <h5 className="mb-0">Recent Contracts</h5>
+                        <Link to="/contracts" className="btn btn-sm btn-soft-primary">
+                          View All
+                        </Link>
+                      </div>
+                      {dashboardStats?.recentContracts && dashboardStats.recentContracts.length > 0 ? (
+                        <div className="table-responsive">
+                          <Table className="table table-sm table-nowrap mb-0">
+                            <thead className="table-light">
+                              <tr>
+                                <th>Contract No</th>
+                                <th>Status</th>
+                                <th>Delivery Period</th>
+                                <th>Created</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {dashboardStats.recentContracts.slice(0, 5).map((contract, idx) => (
+                                <tr key={idx}>
+                                  <td className="fw-medium">{contract.contract_number}</td>
+                                  <td>
+                                    <Badge color={getStatusBadgeColor(contract.status)}>
+                                      {contract.status}
+                                    </Badge>
+                                  </td>
+                                  <td className="font-size-12">
+                                    {new Date(contract.delivery_period_from).toLocaleDateString()} - {new Date(contract.delivery_period_to).toLocaleDateString()}
+                                  </td>
+                                  <td className="font-size-12">
+                                    {new Date(contract.created_at).toLocaleDateString()}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </Table>
+                        </div>
+                      ) : (
+                        <p className="text-muted text-center py-4">No recent contracts</p>
+                      )}
+                    </CardBody>
+                  </Card>
+                </Col>
+
+                <Col lg={6}>
+                  <Card className="border-0 shadow-sm mb-4">
+                    <CardBody>
+                      <div className="d-flex align-items-center justify-content-between mb-3">
+                        <h5 className="mb-0">Recent Parties</h5>
+                        <Link to="/party/all" className="btn btn-sm btn-soft-success">
+                          View All
+                        </Link>
+                      </div>
+                      {dashboardStats?.recentParties && dashboardStats.recentParties.length > 0 ? (
+                        <div className="table-responsive">
+                          <Table className="table table-sm table-nowrap mb-0">
+                            <thead className="table-light">
+                              <tr>
+                                <th>Party Name</th>
+                                <th>PAN Number</th>
+                                <th>Mobile</th>
+                                <th>Created</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {dashboardStats.recentParties.slice(0, 5).map((party, idx) => (
+                                <tr key={idx}>
+                                  <td className="fw-medium">{party.party_name}</td>
+                                  <td className="font-size-12">{party.pan_number}</td>
+                                  <td className="font-size-12">{party.mobile}</td>
+                                  <td className="font-size-12">
+                                    {new Date(party.created_at).toLocaleDateString()}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </Table>
+                        </div>
+                      ) : (
+                        <p className="text-muted text-center py-4">No recent parties</p>
+                      )}
+                    </CardBody>
+                  </Card>
+                </Col>
+              </Row>
+            </>
+          )}
+        </Container>
+      </div>
+
+      <style>{`
+        /* Mini Stats Widget */
+        .mini-stats-wid {
+          border-radius: 4px;
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+          transition: all 0.3s ease;
+        }
+
+        .mini-stats-wid:hover {
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+          transform: translateY(-2px);
+        }
+
+        .mini-stat-icon {
+          width: 60px;
+          height: 60px;
+        }
+
+        /* Card Height */
+        .card-height-100 {
+          height: calc(100% - 1rem);
+          margin-bottom: 1rem;
+        }
+
+        /* Card Title */
+        .card-title {
+          font-size: 15px;
+          font-weight: 500;
+        }
+
+        /* Avatar XS */
+        .avatar-xs {
+          height: 2rem;
+          width: 2rem;
+        }
+
+        .avatar-xs .avatar-title {
+          font-size: 1rem;
+          height: 2rem;
+          width: 2rem;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+        }
+
+        /* Chart Cards */
+        .chart-card {
+          transition: all 0.3s ease;
+          border-radius: 12px !important;
+        }
+        
+        .chart-card:hover {
+          transform: translateY(-4px);
+          box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1) !important;
+        }
+
+        /* Card Hover Effects */
+        .card-hover {
+          transition: all 0.3s ease;
+          border-radius: 10px;
+        }
+        
+        .card-hover:hover {
+          transform: translateY(-5px);
+          box-shadow: 0 8px 16px rgba(18, 38, 63, 0.15) !important;
+        }
+
+        /* Quick Actions Hover */
+        .hover-effect {
+          transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+          border-radius: 8px;
+          border: 1px solid #e9ecef !important;
+        }
+        
+        .hover-effect:hover {
+          background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+          transform: translateY(-3px);
+          border-color: #667eea !important;
+          box-shadow: 0 4px 12px rgba(102, 126, 234, 0.2);
+        }
+
+        /* Soft Background Colors */
+        .bg-soft-primary { 
+          background-color: rgba(102, 126, 234, 0.1); 
+        }
+        .bg-soft-success { 
+          background-color: rgba(52, 195, 143, 0.1); 
+        }
+        .bg-soft-info { 
+          background-color: rgba(79, 172, 254, 0.1); 
+        }
+        .bg-soft-warning { 
+          background-color: rgba(237, 137, 54, 0.1); 
+        }
+        .bg-soft-danger { 
+          background-color: rgba(245, 105, 105, 0.1); 
+        }
+
+        /* Avatar Animations */
+        .avatar-title {
+          transition: all 0.3s ease;
+        }
+
+        .stats-card:hover .avatar-title {
+          transform: scale(1.1) rotate(5deg);
+        }
+
+        /* Table Hover */
+        .table tbody tr {
+          transition: all 0.2s ease;
+        }
+
+        .table tbody tr:hover {
+          background-color: rgba(102, 126, 234, 0.05);
+          transform: scale(1.01);
+        }
+
+        /* Smooth Scroll */
+        * {
+          scroll-behavior: smooth;
+        }
+
+        /* Card Border Radius */
+        .card {
+          border-radius: 12px;
+        }
+
+        /* Button Styles */
+        .btn-sm {
+          border-radius: 6px;
+          font-weight: 500;
+          transition: all 0.3s ease;
+        }
+
+        .btn-sm:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        /* Loading Animation */
+        @keyframes pulse {
+          0%, 100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.5;
+          }
+        }
+
+        .spinner-border {
+          animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        /* Gradient Text */
+        .text-gradient {
+          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+          -webkit-background-clip: text;
+          -webkit-text-fill-color: transparent;
+          background-clip: text;
+        }
+
+        /* Welcome Card Animation */
+        @keyframes fadeInDown {
+          from {
+            opacity: 0;
+            transform: translateY(-20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+          .stats-card:hover,
+          .chart-card:hover,
+          .card-hover:hover {
+            transform: none;
+          }
+        }
+      `}</style>
+    </React.Fragment>
+  );
+};
+
+Dashboard.propTypes = {
+  t: PropTypes.any,
+};
+
+export default withTranslation()(Dashboard);

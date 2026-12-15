@@ -1,0 +1,705 @@
+/* ═══════════════════════════════════════════════════════════
+   TradeSetu Dashboard – Professional Stylesheet
+   ═══════════════════════════════════════════════════════════ */
+
+/* ─── Page Base ─────────────────────────────────────────── */
+.db-page {
+  background: #f4f6fb;
+  min-height: 100vh;
+}
+
+/* ─── Welcome Hero Card ──────────────────────────────────── */
+.db-hero {
+  position: relative;
+  background: linear-gradient(135deg, #1a237e 0%, #283593 30%, #3949ab 60%, #5c6bc0 100%);
+  border-radius: 14px !important;
+  overflow: hidden;
+  border: none !important;
+  box-shadow: 0 4px 20px rgba(26, 35, 126, 0.28) !important;
+  animation: heroFadeIn 0.6s ease-out both;
+}
+
+.db-hero::before {
+  content: "";
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.db-hero::after {
+  content: "";
+  position: absolute;
+  bottom: -50px;
+  right: 100px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+}
+
+.db-hero-inner {
+  position: relative;
+  z-index: 1;
+  padding: 16px 24px;
+}
+
+.db-hero-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(255,255,255,0.3);
+  backdrop-filter: blur(8px);
+}
+
+.db-hero-greeting {
+  font-size: 16px;
+  font-weight: 700;
+  color: #fff;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.db-hero-sub {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  margin: 2px 0 0;
+}
+
+.db-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(255,255,255,0.13);
+  border: 1px solid rgba(255,255,255,0.22);
+  border-radius: 20px;
+  padding: 3px 10px;
+  color: rgba(255,255,255,0.88);
+  font-size: 11px;
+  font-weight: 500;
+  backdrop-filter: blur(4px);
+}
+
+.db-hero-time {
+  text-align: right;
+}
+
+.db-hero-clock {
+  font-size: 20px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-hero-date {
+  font-size: 11px;
+  color: rgba(255,255,255,0.65);
+  margin-top: 1px;
+}
+
+.db-refresh-btn {
+  background: rgba(255,255,255,0.15) !important;
+  border: 1px solid rgba(255,255,255,0.25) !important;
+  color: #fff !important;
+  border-radius: 8px !important;
+  font-size: 11px !important;
+  padding: 4px 12px !important;
+  backdrop-filter: blur(4px);
+  transition: all 0.25s ease !important;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.db-refresh-btn:hover {
+  background: rgba(255,255,255,0.25) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.15) !important;
+}
+
+/* ─── Section Title ──────────────────────────────────────── */
+.db-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #8896ab;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.db-section-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(to right, #e2e8f0, transparent);
+}
+
+/* ─── Stat Cards ─────────────────────────────────────────── */
+.db-stat-card {
+  background: #fff;
+  border-radius: 16px !important;
+  border: 1px solid #eef1f8 !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05) !important;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  cursor: pointer;
+  text-decoration: none !important;
+  display: block;
+  overflow: hidden;
+}
+
+.db-stat-card:hover {
+  transform: translateY(-5px) scale(1.01);
+  box-shadow: 0 12px 28px rgba(0,0,0,0.12) !important;
+  border-color: transparent !important;
+}
+
+.db-stat-card-top {
+  height: 4px;
+  width: 100%;
+}
+
+.db-stat-inner {
+  padding: 18px 20px 16px;
+}
+
+.db-stat-icon-wrap {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+.db-stat-card:hover .db-stat-icon-wrap {
+  transform: scale(1.12) rotate(5deg);
+}
+
+.db-stat-icon-wrap i {
+  font-size: 22px;
+  color: #fff;
+}
+
+.db-stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #8896ab;
+  margin-bottom: 3px;
+}
+
+.db-stat-value {
+  font-size: 26px;
+  font-weight: 800;
+  color: #1e293b;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-stat-trend {
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.db-stat-trend.up { color: #10b981; }
+.db-stat-trend.neutral { color: #94a3b8; }
+
+/* ─── Quick Actions Grid ─────────────────────────────────── */
+.db-action-card {
+  background: #fff;
+  border: 1px solid #eef1f8 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.04) !important;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) !important;
+  overflow: hidden;
+  text-decoration: none !important;
+  display: block;
+  position: relative;
+}
+
+.db-action-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 28px rgba(85, 110, 230, 0.14) !important;
+  border-color: #c7d0f8 !important;
+  background: #f8f9fe !important;
+}
+
+.db-action-inner {
+  padding: 20px 16px 16px;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+.db-action-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 12px;
+  background: #eef0fb;
+  transition: all 0.3s ease;
+}
+
+.db-action-card:hover .db-action-icon {
+  background: #556ee6;
+  transform: scale(1.12) rotate(-4deg);
+}
+
+.db-action-icon i {
+  font-size: 22px;
+  color: #556ee6;
+  transition: color 0.3s ease;
+}
+
+.db-action-card:hover .db-action-icon i {
+  color: #fff;
+}
+
+.db-action-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 3px;
+}
+
+.db-action-desc {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+/* ─── Analytics Cards ────────────────────────────────────── */
+.db-chart-card {
+  background: #fff;
+  border: 1px solid #eef1f8 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05) !important;
+  transition: box-shadow 0.3s ease !important;
+  height: 100%;
+}
+
+.db-chart-card:hover {
+  box-shadow: 0 8px 24px rgba(0,0,0,0.09) !important;
+}
+
+.db-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 0;
+  margin-bottom: 12px;
+}
+
+.db-chart-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.db-chart-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.db-chart-icon i {
+  font-size: 17px;
+  color: #fff;
+}
+
+.db-chart-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 0;
+}
+
+.db-chart-sub {
+  font-size: 11px;
+  color: #94a3b8;
+  margin: 0;
+}
+
+.db-chart-body {
+  padding: 0 20px 20px;
+}
+
+.db-chart-footer {
+  border-top: 1px solid #f1f5f9;
+  margin: 0 20px;
+  padding: 12px 0;
+  display: flex;
+  gap: 0;
+}
+
+.db-chart-footer-stat {
+  flex: 1;
+  text-align: center;
+}
+
+.db-chart-footer-stat + .db-chart-footer-stat {
+  border-left: 1px solid #f1f5f9;
+}
+
+.db-chart-footer-val {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e293b;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-chart-footer-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #94a3b8;
+  margin-top: 1px;
+}
+
+/* ─── Contract Progress Analytics ───────────────────────── */
+.db-progress-card {
+  background: #fff;
+  border: 1px solid #eef1f8 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05) !important;
+}
+
+.db-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #f8fafc;
+}
+
+.db-progress-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.db-progress-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.db-progress-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+  flex: 1;
+  min-width: 80px;
+}
+
+.db-progress-bar-wrap {
+  flex: 3;
+  height: 7px;
+  background: #f1f5f9;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.db-progress-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.db-progress-count {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e293b;
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.db-progress-pct {
+  font-size: 11px;
+  color: #94a3b8;
+  min-width: 36px;
+  text-align: right;
+}
+
+/* ─── Recent Activity Tables ─────────────────────────────── */
+.db-table-card {
+  background: #fff;
+  border: 1px solid #eef1f8 !important;
+  border-radius: 16px !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.05) !important;
+  overflow: hidden;
+}
+
+.db-table-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 20px 14px;
+}
+
+.db-table-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.db-view-all {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px !important;
+  border-radius: 8px !important;
+  border: 1px solid #e2e8f0 !important;
+  background: #f8fafc !important;
+  color: #556ee6 !important;
+  transition: all 0.2s ease !important;
+  text-decoration: none !important;
+}
+
+.db-view-all:hover {
+  background: #556ee6 !important;
+  color: #fff !important;
+  border-color: #556ee6 !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(85,110,230,0.3) !important;
+}
+
+.db-table table {
+  margin: 0;
+  width: 100%;
+}
+
+.db-table thead th {
+  background: #f8fafc;
+  border-top: none;
+  border-bottom: 1px solid #eef1f8 !important;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: #8896ab;
+  padding: 10px 20px;
+}
+
+.db-table tbody td {
+  padding: 11px 20px;
+  font-size: 13px;
+  vertical-align: middle;
+  border-bottom: 1px solid #f8fafc !important;
+  color: #334155;
+}
+
+.db-table tbody tr:last-child td {
+  border-bottom: none !important;
+}
+
+.db-table tbody tr {
+  transition: background 0.15s ease;
+}
+
+.db-table tbody tr:hover {
+  background: #f8faff;
+}
+
+/* ─── Status Pills ───────────────────────────────────────── */
+.db-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.db-pill-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+/* ─── Navigation Quick Links ─────────────────────────────── */
+.db-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.db-nav-item {
+  background: #fff;
+  border: 1px solid #eef1f8;
+  border-radius: 12px;
+  padding: 14px 10px;
+  text-align: center;
+  text-decoration: none !important;
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: block;
+}
+
+.db-nav-item:hover {
+  transform: translateY(-3px);
+  border-color: #c7d0f8;
+  background: #f8f9fe;
+  box-shadow: 0 8px 20px rgba(85, 110, 230, 0.12);
+}
+
+.db-nav-item-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 8px;
+  background: #eef0fb;
+  transition: all 0.25s ease;
+}
+
+.db-nav-item:hover .db-nav-item-icon {
+  background: #556ee6;
+}
+
+.db-nav-item-icon i {
+  font-size: 18px;
+  color: #556ee6;
+  transition: color 0.25s ease;
+}
+
+.db-nav-item:hover .db-nav-item-icon i {
+  color: #fff;
+}
+
+.db-nav-item-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+  line-height: 1.3;
+}
+
+/* ─── Empty/No-data State ────────────────────────────────── */
+.db-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: #94a3b8;
+}
+
+.db-empty i {
+  font-size: 36px;
+  opacity: 0.4;
+  display: block;
+  margin-bottom: 10px;
+}
+
+.db-empty p {
+  font-size: 13px;
+  margin: 0;
+}
+
+/* ─── Error State ────────────────────────────────────────── */
+.db-error-card {
+  background: #fff;
+  border: 1px solid #fee2e2 !important;
+  border-radius: 16px !important;
+  text-align: center;
+  padding: 48px 32px;
+}
+
+.db-error-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #fef2f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 20px;
+}
+
+.db-error-icon i {
+  font-size: 36px;
+  color: #f46a6a;
+}
+
+/* ─── Loading Skeleton ───────────────────────────────────── */
+.db-skeleton {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+  border-radius: 8px;
+}
+
+@keyframes skeleton-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+/* ─── Animations ─────────────────────────────────────────── */
+@keyframes heroFadeIn {
+  from { opacity: 0; transform: translateY(-14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cardSlideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.db-stat-card { animation: cardSlideUp 0.4s ease both; }
+.db-stat-card:nth-child(1) { animation-delay: 0.05s; }
+.db-stat-card:nth-child(2) { animation-delay: 0.10s; }
+.db-stat-card:nth-child(3) { animation-delay: 0.15s; }
+.db-stat-card:nth-child(4) { animation-delay: 0.20s; }
+.db-stat-card:nth-child(5) { animation-delay: 0.25s; }
+.db-stat-card:nth-child(6) { animation-delay: 0.30s; }
+
+/* ─── Scrollbar ──────────────────────────────────────────── */
+.db-page ::-webkit-scrollbar { width: 5px; height: 5px; }
+.db-page ::-webkit-scrollbar-track { background: #f1f5f9; }
+.db-page ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+.db-page ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ─── Responsive ─────────────────────────────────────────── */
+@media (max-width: 991px) {
+  .db-hero-time { display: none; }
+  .db-hero-inner { padding: 14px 16px; }
+}
+
+@media (max-width: 767px) {
+  .db-hero-clock { font-size: 20px; }
+  .db-hero-greeting { font-size: 18px; }
+  .db-stat-card:hover,
+  .db-action-card:hover { transform: none; }
+}

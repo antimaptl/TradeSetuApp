@@ -1,0 +1,368 @@
+.new-tab-wrapper {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 20px;
+  gap: 5px;
+}
+.nav .nav-pills .nav-justified{
+    background: none;
+}
+.nav-item{
+    margin-left: 5px;
+}
+.nav-pills .nav-link {
+  background: none;
+  border-radius: 10px !important;   
+  padding: 10px 20px;
+  margin: 0 8px;                   
+  color: #333;
+  font-weight: 500;
+  border: 1px solid #556ee6;
+  justify-content: center;
+  align-self:center;
+  align-items: center;
+  float:left;
+}
+
+.nav-pills .nav-link.active {
+  background: #556ee6 !important;
+  /* color: #fff !important; */
+}
+ .card-design {
+   background:#F7F7FA;
+   /* margin: 10px;  */
+   padding: 20px;
+   /* margin-top: 10px; */
+  border-radius: 10px !important; 
+ }
+
+ .card-body{
+    background: none;
+ }
+
+ /* .new-tab-wrapper .nav {
+  background: transparent !important;
+}
+
+.new-tab-wrapper .nav-link {
+  background-color: transparent !important;
+  border: none !important;
+  padding: 8px 20px;
+  border-radius: 50px !important;
+}
+
+.new-tab-wrapper .nav-link.active {
+  background-color: #4d6df3 !important; 
+  color: #fff !important;
+  border: none !important;
+} */
+
+/* Full width white background */
+.new-tab-wrapper {
+  width: 100%;
+  background: #ffffff;
+  padding: 15px 0;
+}
+
+/* Center the nav buttons */
+.new-tab-wrapper .nav {
+  justify-content: center !important;
+}
+
+/* Button styles */
+.new-tab-wrapper .nav-link {
+  background-color: transparent !important;
+  border: 2px solid #4d6df3 !important;
+  color: #4d6df3 !important;
+  border-radius: 50px !important;
+  padding: 8px 25px !important;
+  margin: 0 5px;
+  font-weight: 500;
+  transition: 0.3s;
+ 
+}
+
+/* Active Button */
+.new-tab-wrapper .nav-link.active {
+  background-color: #4d6df3 !important;
+  color: #fff !important;
+  border-color: #4d6df3 !important;
+}
+
+/* Hover effect */
+.new-tab-wrapper .nav-link:hover {
+  background-color: #4d6df3 !important;
+  color: #fff !important;
+ 
+}
+.new-tab-wrapper {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: 20px;
+  gap: 5px;
+ 
+}
+.nav .nav-pills .nav-justified{
+    background: none;
+    
+}
+.nav-item{
+    margin-left: 10px;
+  // justify-content: space-between;
+  // align-self:center;
+  // align-items: center;
+  // float:left;
+
+}
+.nav-pills .nav-link {
+  background: none;
+  border-radius: 10px !important;   
+  padding: 10px 20px;
+  margin: 0 8px;                    
+  color: #333;
+  font-weight: 500;
+  border: 1px solid #556ee6;
+}
+
+.nav-pills .nav-link.active {
+  background: #556ee6 !important;
+  /* color: #fff !important; */
+}
+ .card-design {
+   background:#F7F7FA;
+   /* margin: 10px;  */
+   padding: 20px;
+   /* margin-top: 10px; */
+  border-radius: 10px !important; 
+ }
+
+ .card-body{
+    background: none;
+ }
+
+ /* .new-tab-wrapper .nav {
+  background: transparent !important;
+}
+
+.new-tab-wrapper .nav-link {
+  background-color: transparent !important;
+  border: none !important;
+  padding: 8px 20px;
+  border-radius: 50px !important;
+}
+
+.new-tab-wrapper .nav-link.active {
+  background-color: #4d6df3 !important; 
+  color: #fff !important;
+  border: none !important;
+} */
+
+/* Full width white background */
+.new-tab-wrapper {
+  width: 100%;
+  background: #ffffff;
+  padding: 15px 0;
+}
+
+/* Center the nav buttons */
+.new-tab-wrapper .nav {
+  justify-content: center !important;
+}
+
+/* Button styles */
+.new-tab-wrapper .nav-link {
+  background-color: transparent !important;
+  border: 1px solid #4d6df3 !important;
+  color: #4d6df3 !important;
+  border-radius: 50px !important;
+  padding: 8px 25px !important;
+  margin: 0 5px;
+  font-weight: 500;
+  transition: 0.3s;
+
+}
+
+/* Active Button */
+.new-tab-wrapper .nav-link.active {
+  background-color: #4d6df3 !important;
+  color: #fff !important;
+  border-color: #4d6df3 !important;
+}
+
+/* Hover effect */
+.new-tab-wrapper .nav-link:hover {
+  background-color: #4d6df3 !important;
+  color: #fff !important;
+}
+
+.new-tab-wrapper .middle-tab {
+  flex: 3; 
+}
+
+.new-tab-wrapper .nav-link span {
+  white-space: nowrap;
+}
+
+
+/* Modal Background */
+.modal-content {
+  border-radius: 12px !important;
+  padding: 20px;
+  border: none;
+  width: 1200px;
+  box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Modal Header */
+.modal-header {
+  background: #f7f7f7;
+  border-bottom: 1px solid #eee;
+  border-radius: 10px 10px 0 0 !important;
+}
+
+.modal-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* Modal Body */
+.modal-body {
+  padding: 18px 12px;
+}
+
+/* Labels */
+label {
+  font-weight: 500;
+  color: #333;
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+
+/* Input Fields */
+.modal-body input[type="text"],
+.modal-body input[type="number"],
+.modal-body input[type="date"],
+.modal-body select {
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 6px;
+  border: 1px solid #c9c9c9;
+  font-size: 14px;
+  outline: none;
+  transition: 0.2s;
+}
+
+.modal-body input:focus {
+  border-color: #007bff;
+  box-shadow: 0px 0px 6px rgba(0, 123, 255, 0.3);
+}
+
+/* Document Row */
+.doc-row {
+  border: 1px solid #eee;
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  background: #fafafa;
+}
+
+.doc-row label {
+  margin-left: 8px;
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Buttons */
+.btn-warning,
+.btn-info,
+.btn-primary {
+  padding: 7px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Upload & Camera buttons */
+.doc-buttons {
+  display: flex;
+  gap: 10px;
+}
+
+/* Checkbox size */
+.doc-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+
+/* Modal Submit Button */
+.modal-submit-btn {
+  margin-top: 20px;
+  width: 100%;
+  padding: 10px;
+  font-size: 15px;
+  border-radius: 6px;
+}
+
+.doc-preview-img {
+  width: 65px;
+  height: 65px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #ccc;
+  margin-left: 5px;
+}
+
+.preview-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preview-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.doc-preview-img {
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid #ddd;
+}
+
+.pdf-icon {
+  width: 60px;
+  height: 60px;
+  background: #ff4b4b;
+  color: white;
+  font-weight: bold;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remove-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: black;
+  color: white;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.form-control-plaintext {
+  background: #f8f9fa !important;
+}
+
+

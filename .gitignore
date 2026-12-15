@@ -1,8 +1,10 @@
 # Dependencies
 node_modules/
 
-# Android build
+# Android generated files
 android/.gradle/
+android/.cxx/
+android/app/.cxx/
 android/build/
 android/app/build/
 

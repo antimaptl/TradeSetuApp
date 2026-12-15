@@ -1,0 +1,836 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+    SafeAreaView,
+    ScrollView,
+    Text,
+    View,
+    TouchableOpacity,
+    Modal,
+    FlatList,
+    StyleSheet,
+    TouchableWithoutFeedback,
+    Animated,
+    Dimensions,
+    Easing,
+    TextInput,
+    Platform,
+    Alert,
+    ActivityIndicator,
+    RefreshControl,
+    Image
+} from 'react-native';
+import { useDispatch, useSelector } from 'react-redux';
+import { useNavigation } from '@react-navigation/native';
+import { launchImageLibrary } from 'react-native-image-picker';
+import { GlobalStyleSheet } from '../../constants/StyleSheet';
+import Header from '../../layout/Header';
+import { COLORS, FONTS, SIZES } from '../../constants/theme';
+import CustomInput from '../../components/Input/CustomInput';
+import ContractSearchForm from '../../components/ContractSearchForm';
+import Feather from "react-native-vector-icons/Feather";
+import FeatherIcon from "react-native-vector-icons/Feather";
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { format } from 'date-fns';
+import { 
+    searchContractsRequest, 
+    clearSearchResults 
+} from '../../store/slices/invoice/sendNewInvoice/sendNewInvoiceSlice';
+import { 
+    amendInvoiceRequest, 
+    resetAmendInvoice 
+} from '../../store/slices/invoice/amendInvoice/amendInvoiceSlice';
+import { getAllContractsWithInvoicesApi } from '../../services/api/invoice/sendNewInvoiceDetails/sendNewInvoiceDetailsApi';
+
+const { width } = Dimensions.get('window');
+
+const AmendAnInvoice = () => {
+    const dispatch = useDispatch();
+    const navigation = useNavigation();
+    
+    // Redux state
+    const { contracts, loading: searchLoading } = useSelector((state) => state.sendNewInvoice);
+    const { loading: amendLoading, success: amendSuccess, error: amendError } = useSelector((state) => state.amendInvoice);
+
+    // --- View State ---
+    const [isEditing, setIsEditing] = useState(false);
+    const [selectedContract, setSelectedContract] = useState(null);
+    const [selectedInvoiceId, setSelectedInvoiceId] = useState(null);
+    const [refreshing, setRefreshing] = useState(false);
+    const [searchParams, setSearchParams] = useState({});
+    const [allContractsWithInvoices, setAllContractsWithInvoices] = useState([]);
+    const [loadingContracts, setLoadingContracts] = useState(false);
+
+    // --- Amend Form State ---
+    const [invoiceType, setInvoiceType] = useState('Proforma Invoice');
+    const [amendInvoiceNo, setAmendInvoiceNo] = useState('');
+    const [amendInvoiceAmount, setAmendInvoiceAmount] = useState('');
+    const [amendInvoiceDate, setAmendInvoiceDate] = useState('');
+    const [amendPaymentDueDate, setAmendPaymentDueDate] = useState('');
+    const [uploadedImage, setUploadedImage] = useState(null);
+
+    // --- Date Picker State ---
+    const [showDatePicker, setShowDatePicker] = useState(false);
+    const [activeDateField, setActiveDateField] = useState('');
+    const [pickerDate, setPickerDate] = useState(new Date());
+
+    // Amend Modal Animation
+    const slideAnim = useRef(new Animated.Value(width)).current;
+
+    // Fetch all contracts with invoices on mount
+    useEffect(() => {
+        const fetchContractsWithInvoices = async () => {
+            try {
+                setLoadingContracts(true);
+                const response = await getAllContractsWithInvoicesApi();
+                const contractsData = response.data || response || [];
+                setAllContractsWithInvoices(contractsData);
+                
+                // Load latest 10 active contracts with invoices by default
+                const activeContracts = contractsData
+                    .filter(contract => contract.status === 'active' || contract.status === 'Active')
+                    .slice(0, 10);
+                
+                if (activeContracts.length > 0 && !contracts.length) {
+                    dispatch({
+                        type: 'sendNewInvoice/searchContractsSuccess',
+                        payload: activeContracts
+                    });
+                }
+            } catch (error) {
+                console.error('Error fetching contracts with invoices:', error);
+            } finally {
+                setLoadingContracts(false);
+            }
+        };
+
+        fetchContractsWithInvoices();
+    }, [dispatch]);
+
+    // Handle amend invoice success/error
+    useEffect(() => {
+        if (amendSuccess) {
+            Alert.alert(
+                'Success',
+                'Invoice amended successfully!',
+                [
+                    {
+                        text: 'OK',
+                        onPress: () => {
+                            dispatch(resetAmendInvoice());
+                            setIsEditing(false);
+                            handleRefresh();
+                        }
+                    }
+                ]
+            );
+        }
+
+        if (amendError) {
+            Alert.alert('Error', amendError);
+            dispatch(resetAmendInvoice());
+        }
+    }, [amendSuccess, amendError, dispatch]);
+
+    // --- Handlers ---
+    const handleSearch = (params) => {
+        setSearchParams(params);
+        dispatch(searchContractsRequest(params));
+    };
+
+    const handleClear = () => {
+        setSearchParams({});
+        dispatch(clearSearchResults());
+    };
+
+    const handleRefresh = () => {
+        if (Object.keys(searchParams).length > 0) {
+            setRefreshing(true);
+            dispatch(searchContractsRequest(searchParams));
+            setTimeout(() => setRefreshing(false), 1000);
+        }
+    };
+
+    const handleOpenAmendModal = (contract) => {
+        setSelectedContract(contract);
+        const invoices = contract.invoices || contract.invoice_details || [];
+        if (invoices.length > 0) {
+            const firstInvoice = invoices[0];
+            setSelectedInvoiceId(firstInvoice.id);
+            // Pre-fill form with existing invoice data
+            setAmendInvoiceNo(firstInvoice.invoice_number || '');
+            setAmendInvoiceAmount(firstInvoice.invoice_amount?.toString() || '');
+            setAmendInvoiceDate(firstInvoice.invoice_date || '');
+            setAmendPaymentDueDate(firstInvoice.payment_due_date || '');
+            setInvoiceType(firstInvoice.invoice_type || 'Proforma Invoice');
+        }
+        setIsEditing(true);
+        Animated.timing(slideAnim, {
+            toValue: 0,
+            duration: 300,
+            easing: Easing.out(Easing.ease),
+            useNativeDriver: true,
+        }).start();
+    };
+
+    const handleCloseAmendModal = () => {
+        Animated.timing(slideAnim, {
+            toValue: width,
+            duration: 300,
+            easing: Easing.in(Easing.ease),
+            useNativeDriver: true,
+        }).start(() => {
+            setIsEditing(false);
+            setSelectedContract(null);
+            setSelectedInvoiceId(null);
+            setAmendInvoiceNo('');
+            setAmendInvoiceAmount('');
+            setAmendInvoiceDate('');
+            setAmendPaymentDueDate('');
+            setUploadedImage(null);
+            setInvoiceType('Proforma Invoice');
+        });
+    };
+
+    const handleUpdateInvoice = () => {
+        if (!selectedInvoiceId) {
+            Alert.alert('Error', 'Please select an invoice to amend');
+            return;
+        }
+
+        if (!amendInvoiceNo || !amendInvoiceAmount || !amendInvoiceDate || !amendPaymentDueDate) {
+            Alert.alert('Error', 'Please fill all required fields');
+            return;
+        }
+
+        Alert.alert(
+            'Confirm Amendment',
+            'Are you sure you want to amend this invoice?',
+            [
+                {
+                    text: 'No',
+                    style: 'cancel'
+                },
+                {
+                    text: 'Yes',
+                    onPress: () => {
+                        const invoiceData = {
+                            invoice_number: amendInvoiceNo,
+                            invoice_amount: parseFloat(amendInvoiceAmount),
+                            invoice_date: amendInvoiceDate,
+                            payment_due_date: amendPaymentDueDate,
+                            invoice_type: invoiceType,
+                        };
+                        dispatch(amendInvoiceRequest({ invoiceId: selectedInvoiceId, invoiceData }));
+                    }
+                }
+            ]
+        );
+    };
+
+    const openDatePicker = (field) => {
+        setActiveDateField(field);
+        let dateString = '';
+
+        if (field === 'amendInvoice') dateString = amendInvoiceDate;
+        else if (field === 'amendDue') dateString = amendPaymentDueDate;
+
+        let currentDate = new Date();
+        if (dateString) {
+            const parsedDate = new Date(dateString);
+            if (!isNaN(parsedDate.getTime())) currentDate = parsedDate;
+        }
+        setPickerDate(currentDate);
+        setShowDatePicker(true);
+    };
+
+    const onDateChange = (event, selectedDate) => {
+        setShowDatePicker(Platform.OS === 'ios');
+        if (selectedDate) {
+            setShowDatePicker(false);
+            const formatted = format(selectedDate, 'yyyy-MM-dd');
+
+            if (activeDateField === 'amendInvoice') setAmendInvoiceDate(formatted);
+            else if (activeDateField === 'amendDue') setAmendPaymentDueDate(formatted);
+        } else {
+            setShowDatePicker(false);
+        }
+    };
+
+    const handleUpload = () => {
+        let options = {
+            mediaType: 'photo',
+            maxWidth: 1024,
+            maxHeight: 1024,
+            quality: 1,
+        };
+        launchImageLibrary(options, (response) => {
+            if (!response.didCancel && response.assets && response.assets.length > 0) {
+                setUploadedImage(response.assets[0].uri);
+            }
+        });
+    };
+
+    const removeImage = () => {
+        setUploadedImage(null);
+    };
+
+    // Format date helper
+    const formatDate = (dateString) => {
+        if (!dateString) return 'N/A';
+        try {
+            return format(new Date(dateString), 'dd MMM yyyy');
+        } catch {
+            return dateString;
+        }
+    };
+
+    // Render contract card
+    const renderContractCard = (data) => {
+        const invoices = data.invoices || data.invoice_details || [];
+        const hasInvoices = invoices.length > 0;
+        const deliveryPeriod = data.delivery_from_date && data.delivery_to_date
+            ? `${formatDate(data.delivery_from_date)} - ${formatDate(data.delivery_to_date)}`
+            : 'N/A';
+
+        return (
+            <View
+                key={data.id}
+                style={{
+                    ...GlobalStyleSheet.card,
+                    ...GlobalStyleSheet.shadow,
+                    padding: 15,
+                    marginBottom: 15,
+                    borderRadius: 12,
+                }}
+            >
+                {/* Header */}
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                    <View style={{ flex: 1 }}>
+                        <Text style={{ ...FONTS.h6, color: COLORS.primary, marginBottom: 4 }}>
+                            {data.contract_number || `Contract #${data.id}`}
+                        </Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <Text style={{ ...FONTS.fontSm, color: COLORS.text }}>{data.seller_name}</Text>
+                            <FeatherIcon name="arrow-right" size={14} color={COLORS.text} />
+                            <Text style={{ ...FONTS.fontSm, color: COLORS.text }}>{data.buyer_name}</Text>
+                        </View>
+                    </View>
+                    <View style={{
+                        paddingHorizontal: 12,
+                        paddingVertical: 6,
+                        borderRadius: 20,
+                        backgroundColor: data.status === 'active' || data.status === 'Active' ? '#E6F7ED' : '#FFF7E6'
+                    }}>
+                        <Text style={{
+                            ...FONTS.fontXs,
+                            fontWeight: 'bold',
+                            color: data.status === 'active' || data.status === 'Active' ? COLORS.success : '#FFB020'
+                        }}>
+                            {(data.status || 'N/A').toUpperCase()}
+                        </Text>
+                    </View>
+                </View>
+
+                <View style={{ height: 1, backgroundColor: COLORS.borderColor, marginBottom: 12 }} />
+
+                {/* Details */}
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15 }}>
+                    <View>
+                        <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Commodity</Text>
+                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }}>{data.commodity_name || 'N/A'}</Text>
+                    </View>
+                    <View style={{ alignItems: 'center' }}>
+                        <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Delivery Period</Text>
+                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.title }}>{deliveryPeriod}</Text>
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginBottom: 4 }}>Invoices</Text>
+                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }}>{invoices.length}</Text>
+                    </View>
+                </View>
+
+                {/* Actions */}
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TouchableOpacity
+                        onPress={() => navigation.navigate('SendNewInvoiceDetails', { contractId: data.id })}
+                        style={{
+                            flex: 1,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 10,
+                            borderRadius: SIZES.radius,
+                            borderWidth: 1,
+                            borderColor: COLORS.primary,
+                            gap: 6
+                        }}
+                    >
+                        <FeatherIcon name="eye" size={16} color={COLORS.primary} />
+                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.primary }}>View</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        onPress={() => handleOpenAmendModal(data)}
+                        style={{
+                            flex: 1,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            paddingVertical: 10,
+                            borderRadius: SIZES.radius,
+                            backgroundColor: COLORS.secondary,
+                            gap: 6
+                        }}
+                    >
+                        <FeatherIcon name="edit" size={16} color={COLORS.white} />
+                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.white }}>Amend</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        );
+    };
+
+    // --- Render Functions ---
+
+    // 1. Search Screen
+    const renderSearchScreen = () => (
+        <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+            <View style={GlobalStyleSheet.container}>
+
+                {/* Search Form */}
+                <View style={[GlobalStyleSheet.card, GlobalStyleSheet.shadow, { marginBottom: 20 }]}>
+
+                    {/* Contract No */}
+                    <View style={GlobalStyleSheet.inputGroup}>
+                        <CustomInput placeholder="Enter Contract No" value={contractNo} onChangeText={setContractNo} />
+                    </View>
+
+                    {/* Dates Row */}
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <View style={[GlobalStyleSheet.inputGroup, { width: '48%' }]}>
+                            <TouchableOpacity onPress={() => openDatePicker('from')}>
+                                <View pointerEvents="none">
+                                    <CustomInput
+                                        placeholder="From Date"
+                                        value={fromDate}
+                                        icon={<Feather name="calendar" size={18} color={COLORS.text} />}
+                                        editable={false}
+                                    />
+                                </View>
+                            </TouchableOpacity>
+                        </View>
+                        <View style={[GlobalStyleSheet.inputGroup, { width: '48%' }]}>
+                            <TouchableOpacity onPress={() => openDatePicker('to')}>
+                                <View pointerEvents="none">
+                                    <CustomInput
+                                        placeholder="To Date"
+                                        value={toDate}
+                                        icon={<Feather name="calendar" size={18} color={COLORS.text} />}
+                                        editable={false}
+                                    />
+                                </View>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+
+                    {/* Price */}
+                    <View style={GlobalStyleSheet.inputGroup}>
+                        <CustomInput placeholder="Enter Price" value={price} onChangeText={setPrice} keyboardType="numeric" />
+                    </View>
+
+                    {/* Action Buttons */}
+                    <View style={{ flexDirection: 'row', gap: 15 }}>
+                        <TouchableOpacity
+                            onPress={handleClear}
+                            style={{
+                                flex: 1,
+                                paddingVertical: 10,
+                                borderRadius: SIZES.radius,
+                                borderWidth: 1,
+                                borderColor: COLORS.primary,
+                                alignItems: 'center',
+                                flexDirection: 'row',
+                                justifyContent: 'center',
+                                gap: 8
+                            }}
+                        >
+                            <Feather name="refresh-ccw" size={18} color={COLORS.primary} />
+                            <Text style={{ ...FONTS.font, ...FONTS.fontBold, color: COLORS.primary }}>Clear</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            onPress={handleSubmitSearch}
+                            style={{
+                                flex: 1,
+                                paddingVertical: 10,
+                                borderRadius: SIZES.radius,
+                                backgroundColor: COLORS.primary,
+                                alignItems: 'center',
+                                flexDirection: 'row',
+                                justifyContent: 'center',
+                                gap: 8
+                            }}
+                        >
+                            <Feather name="search" size={18} color={COLORS.white} />
+                            <Text style={{ ...FONTS.font, ...FONTS.fontBold, color: COLORS.white }}>Search</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                </View>
+
+                {/* Result List */}
+                {showTable && (
+                    <View>
+                        <Text style={{ ...FONTS.h6, color: COLORS.title, marginBottom: 15 }}>Search Results</Text>
+
+                        {MockInvoiceResults.map((data, index) => (
+                            <View
+                                key={index}
+                                style={{
+                                    ...GlobalStyleSheet.card,
+                                    padding: 15,
+                                    marginBottom: 10,
+                                    ...GlobalStyleSheet.shadow,
+                                    borderRadius: 12,
+                                }}
+                            >
+                                {/* Header: ID & Status */}
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
+                                    <View>
+                                        <Text style={{ ...FONTS.h6, color: COLORS.primary }}>{data.id}</Text>
+                                        <Text style={{ ...FONTS.fontXs, color: COLORS.text }}>{data.date}</Text>
+                                    </View>
+                                    <View style={{
+                                        paddingHorizontal: 10, paddingVertical: 4, borderRadius: 15,
+                                        backgroundColor: data.status === 'Final' ? '#E6F7ED' : '#FFF7E6'
+                                    }}>
+                                        <Text style={{ ...FONTS.fontXs, fontWeight: 'bold', color: data.status === 'Final' ? COLORS.success : '#FFB020' }}>
+                                            {data.status.toUpperCase()}
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                {/* Seller / Buyer */}
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 5 }}>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={{ ...FONTS.fontXs, color: COLORS.text }}>Seller</Text>
+                                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }} numberOfLines={1}>{data.seller}</Text>
+                                    </View>
+                                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
+                                        <Text style={{ ...FONTS.fontXs, color: COLORS.text }}>Buyer</Text>
+                                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }} numberOfLines={1}>{data.buyer}</Text>
+                                    </View>
+                                </View>
+
+                                <View style={{ height: 1, backgroundColor: COLORS.borderColor, marginVertical: 8 }} />
+
+                                {/* Details */}
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 15 }}>
+                                    <View>
+                                        <Text style={{ ...FONTS.fontXs, color: COLORS.text }}>Contract No</Text>
+                                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }}>{data.contractNo}</Text>
+                                    </View>
+                                    <View>
+                                        <Text style={{ ...FONTS.fontXs, color: COLORS.text }}>Commodity</Text>
+                                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }}>{data.commodity}</Text>
+                                    </View>
+                                    <View style={{ alignItems: 'flex-end' }}>
+                                        <Text style={{ ...FONTS.fontXs, color: COLORS.text }}>Amount</Text>
+                                        <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.title }}>{data.amount}</Text>
+                                    </View>
+                                </View>
+
+                                {/* Actions */}
+                                <View style={{ flexDirection: 'row', gap: 10 }}>
+                                    <TouchableOpacity
+                                        style={{
+                                            flex: 1,
+                                            backgroundColor: COLORS.white,
+                                            borderWidth: 1,
+                                            borderColor: COLORS.borderColor,
+                                            paddingVertical: 8,
+                                            borderRadius: 8,
+                                            alignItems: 'center',
+                                            flexDirection: 'row',
+                                            justifyContent: 'center',
+                                            gap: 6
+                                        }}
+                                    >
+                                        <Feather name="eye" size={16} color={COLORS.text} />
+                                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.text }}>View</Text>
+                                    </TouchableOpacity>
+
+                                    <TouchableOpacity
+                                        onPress={() => handleStartAmend(data)}
+                                        style={{
+                                            flex: 1,
+                                            backgroundColor: COLORS.secondary,
+                                            paddingVertical: 8,
+                                            borderRadius: 8,
+                                            alignItems: 'center',
+                                            flexDirection: 'row',
+                                            justifyContent: 'center',
+                                            gap: 6
+                                        }}
+                                    >
+                                        <Feather name="edit" size={16} color={COLORS.white} />
+                                        <Text style={{ ...FONTS.fontSm, fontWeight: '600', color: COLORS.white }}>Amend</Text>
+                                    </TouchableOpacity>
+                                </View>
+
+                            </View>
+                        ))}
+                    </View>
+                )}
+
+            </View>
+        </ScrollView>
+    );
+
+    // 2. Amend Edit Screen
+    const renderAmendScreen = () => (
+        <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
+            <View style={GlobalStyleSheet.container}>
+                <View style={[GlobalStyleSheet.card, GlobalStyleSheet.shadow]}>
+
+                    {/* Invoice Selection List */}
+                    <Text style={{ ...FONTS.font, color: COLORS.text, marginBottom: 15 }}>
+                        This contract has <Text style={{ fontWeight: '700' }}>2 invoices</Text>. Please select which invoice you want to amend:
+                    </Text>
+
+                    {['INV03', 'INV01'].map((invId, index) => {
+                        const isActive = selectedInvoiceId === invId;
+                        return (
+                            <TouchableOpacity
+                                key={invId}
+                                onPress={() => setSelectedInvoiceId(invId)}
+                                style={{
+                                    borderWidth: 1,
+                                    borderColor: isActive ? COLORS.primary : COLORS.borderColor,
+                                    backgroundColor: isActive ? '#EFF6FF' : COLORS.white,
+                                    borderRadius: 6,
+                                    padding: 12,
+                                    marginBottom: 10,
+                                    flexDirection: 'row',
+                                    alignItems: 'flex-start'
+                                }}
+                            >
+                                <View style={{
+                                    height: 18, width: 18, borderRadius: 9,
+                                    borderWidth: isActive ? 5 : 1,
+                                    borderColor: isActive ? COLORS.primary : COLORS.borderColor,
+                                    marginRight: 10, marginTop: 2,
+                                    backgroundColor: COLORS.white
+                                }} />
+                                <View>
+                                    <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.title, marginBottom: 4 }}>
+                                        Invoice #{index + 1}: {invId}
+                                    </Text>
+                                    <Text style={{ ...FONTS.fontSm, color: COLORS.text }}>
+                                        Type: Proforma Invoice | Amount: {invId === 'INV03' ? '₹200.00' : '₹100.00'} | Date: 19/12/2025
+                                    </Text>
+                                </View>
+                            </TouchableOpacity>
+                        );
+                    })}
+
+                    <View style={{ height: 15 }} />
+
+                    {/* Type of Invoice */}
+                    <View style={{ marginBottom: 20 }}>
+                        <View style={{ flexDirection: 'row', marginBottom: 10 }}>
+                            <Text style={{ ...FONTS.font, color: COLORS.title }}>Type Of Invoice</Text>
+                            <Text style={{ ...FONTS.font, color: COLORS.danger }}> * :</Text>
+                        </View>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 15 }}>
+                            {[
+                                'Proforma Invoice',
+                                'Final Invoice',
+                                'Invoice towards cancellation loss'
+                            ].map((type, i) => {
+                                const isSelected = invoiceType === type;
+                                return (
+                                    <TouchableOpacity
+                                        key={i}
+                                        onPress={() => setInvoiceType(type)}
+                                        style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                                    >
+                                        <View style={{
+                                            height: 18, width: 18, borderRadius: 9,
+                                            borderWidth: isSelected ? 5 : 1,
+                                            borderColor: isSelected ? COLORS.primary : COLORS.borderColor,
+                                            justifyContent: 'center', alignItems: 'center',
+                                            backgroundColor: COLORS.white
+                                        }} />
+                                        <Text style={{ ...FONTS.font, color: COLORS.text }}>{type}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                    </View>
+
+                    {/* Fields */}
+                    <View style={GlobalStyleSheet.inputGroup}>
+                        <View style={{ flexDirection: 'row' }}>
+                            <Text style={GlobalStyleSheet.label}>Invoice No</Text>
+                            <Text style={{ ...GlobalStyleSheet.label, color: COLORS.danger }}> *</Text>
+                        </View>
+                        <CustomInput value={amendInvoiceNo} onChangeText={setAmendInvoiceNo} />
+                    </View>
+
+                    <View style={GlobalStyleSheet.inputGroup}>
+                        <View style={{ flexDirection: 'row' }}>
+                            <Text style={GlobalStyleSheet.label}>Invoiced Amount</Text>
+                            <Text style={{ ...GlobalStyleSheet.label, color: COLORS.danger }}> *</Text>
+                        </View>
+                        <CustomInput value={amendInvoiceAmount} onChangeText={setAmendInvoiceAmount} keyboardType="numeric" />
+                    </View>
+
+                    <View style={GlobalStyleSheet.inputGroup}>
+                        <View style={{ flexDirection: 'row' }}>
+                            <Text style={GlobalStyleSheet.label}>Invoice Date</Text>
+                            <Text style={{ ...GlobalStyleSheet.label, color: COLORS.danger }}> *</Text>
+                        </View>
+                        <TouchableOpacity onPress={() => openDatePicker('amendInvoice')}>
+                            <View pointerEvents="none">
+                                <CustomInput
+                                    value={amendInvoiceDate}
+                                    icon={<Feather name="calendar" size={18} color={COLORS.text} />}
+                                    iconPosition="right"
+                                    editable={false}
+                                />
+                            </View>
+                        </TouchableOpacity>
+                    </View>
+
+                    <View style={GlobalStyleSheet.inputGroup}>
+                        <View style={{ flexDirection: 'row' }}>
+                            <Text style={GlobalStyleSheet.label}>Payment Due Date</Text>
+                            <Text style={{ ...GlobalStyleSheet.label, color: COLORS.danger }}> *</Text>
+                        </View>
+                        <TouchableOpacity onPress={() => openDatePicker('amendDue')}>
+                            <View pointerEvents="none">
+                                <CustomInput
+                                    value={amendPaymentDueDate}
+                                    icon={<Feather name="calendar" size={18} color={COLORS.text} />}
+                                    iconPosition="right"
+                                    editable={false}
+                                />
+                            </View>
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* UPLOAD SECTION (Updated Style from SendNewInvoice) */}
+                    <View style={{ marginBottom: 25 }}>
+                        <Text style={{ ...GlobalStyleSheet.label, marginBottom: 8 }}>Upload Invoice</Text>
+                        <View style={{
+                            borderWidth: 1, borderColor: COLORS.borderColor, borderStyle: 'dashed', borderRadius: SIZES.radius,
+                            padding: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: '#FAFAFA'
+                        }}>
+                            {!uploadedImage ? (
+                                <TouchableOpacity onPress={handleUpload} style={{ alignItems: 'center' }}>
+                                    <View style={{
+                                        height: 45, width: 45, borderRadius: 25, backgroundColor: COLORS.primaryLight,
+                                        alignItems: 'center', justifyContent: 'center', marginBottom: 8
+                                    }}>
+                                        <Feather name="upload-cloud" size={20} color={COLORS.primary} />
+                                    </View>
+                                    <Text style={{ ...FONTS.font, color: COLORS.primary, fontWeight: '600' }}>Click to Upload</Text>
+                                    <Text style={{ ...FONTS.fontXs, color: COLORS.text, marginTop: 4 }}>JPG, PNG (max. 5MB)</Text>
+                                </TouchableOpacity>
+                            ) : (
+                                <View style={{ width: '100%', alignItems: 'center' }}>
+                                    <View style={{ height: 150, width: '100%', borderRadius: 8, overflow: 'hidden', marginBottom: 10 }}>
+                                        <Image source={{ uri: uploadedImage }} style={{ height: '100%', width: '100%', resizeMode: 'cover' }} />
+                                    </View>
+                                    <TouchableOpacity
+                                        onPress={removeImage}
+                                        style={{
+                                            flexDirection: 'row', alignItems: 'center', gap: 5,
+                                            paddingHorizontal: 12, paddingVertical: 6,
+                                            backgroundColor: '#fee2e2', borderRadius: 20
+                                        }}
+                                    >
+                                        <Feather name="trash-2" size={14} color="#ef4444" />
+                                        <Text style={{ ...FONTS.fontXs, color: '#ef4444', fontWeight: 'bold' }}>Remove File</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                        </View>
+                    </View>
+
+
+                    {/* Footer Buttons (Updated Style from SendNewInvoice) */}
+                    <View style={{ flexDirection: 'row', gap: 15, marginTop: 20, justifyContent: 'flex-end', borderTopWidth: 1, borderTopColor: '#eee', paddingTop: 20 }}>
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            style={{
+                                flex: 1,
+                                backgroundColor: '#fee2e2',
+                                borderRadius: 14,
+                                paddingVertical: 14,
+                                alignItems: 'center',
+                                flexDirection: 'row',
+                                justifyContent: 'center',
+                                gap: 8,
+                            }}
+                            onPress={handleCancelAmend}
+                        >
+                            <Feather name="x-circle" size={18} color="#ef4444" />
+                            <Text style={{ ...FONTS.font, fontWeight: '700', color: '#ef4444', fontSize: 15 }}>Cancel</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            activeOpacity={0.8}
+                            style={{
+                                flex: 2, // Gave more weight to the primary action
+                                backgroundColor: '#597ce4ff',
+                                borderRadius: 14,
+                                paddingVertical: 14,
+                                alignItems: 'center',
+                                flexDirection: 'row',
+                                justifyContent: 'center',
+                                gap: 8,
+                                shadowColor: COLORS.primary,
+                                shadowOffset: { width: 0, height: 4 },
+                                shadowOpacity: 0.3,
+                                shadowRadius: 5,
+                                elevation: 5,
+                            }}
+                            onPress={handleUpdateInvoice}
+                        >
+                            <Feather name="save" size={18} color={COLORS.white} />
+                            <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.white, fontSize: 15 }}>Update Invoice</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                </View>
+            </View>
+        </ScrollView>
+    );
+
+    return (
+        <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.backgroundColor }}>
+            <Header
+                titleLeft
+                leftIcon={'back'}
+                title={isEditing ? 'Amend Invoice' : 'Amend An Invoice'}
+                onLeftPress={isEditing ? handleCancelAmend : undefined}
+            />
+
+            {isEditing ? renderAmendScreen() : renderSearchScreen()}
+
+            {/* Date Time Picker */}
+            {showDatePicker && (
+                <DateTimePicker
+                    value={pickerDate}
+                    mode="date"
+                    display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                    onChange={onDateChange}
+                />
+            )}
+
+        </SafeAreaView>
+    );
+};
+
+export default AmendAnInvoice;

@@ -1,0 +1,288 @@
+/* Contract Form Container */
+.contract-page-wrapper {
+  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  min-height: 100vh;
+  padding: 20px 0;
+}
+
+.contract-card-wrapper {
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+  border-radius: 16px;
+  overflow: visible;
+  background: white;
+}
+
+/* Tab Navigation */
+.new-tab-wrapper {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 30px;
+  gap: 10px;
+  padding: 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border-radius: 16px 16px 0 0;
+}
+
+.nav .nav-pills .nav-justified {
+  background: none;
+}
+
+.nav-item {
+  margin: 0 5px;
+}
+
+.nav-pills .nav-link {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 30px !important;
+  padding: 12px 30px;
+  color: #fff;
+  font-weight: 600;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+}
+
+.nav-pills .nav-link:hover {
+  background: rgba(255, 255, 255, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+.nav-pills .nav-link.active {
+  background: #fff !important;
+  color: #667eea !important;
+  border-color: #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+/* Form Title */
+.contract-form-title {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: 700;
+  letter-spacing: 1px;
+  margin-bottom: 30px;
+  text-transform: uppercase;
+}
+
+/* Capacity Selection Title */
+.capacity-selection-title {
+  color: #2d3748;
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 20px;
+  padding: 15px;
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  border-radius: 12px;
+  color: white;
+  text-align: center;
+}
+
+/* Accordion Styling */
+.accordion-item-custom {
+  border: 2px solid #e2e8f0;
+  border-radius: 12px !important;
+  margin-bottom: 20px;
+  background: #fff;
+  overflow: visible;
+  transition: all 0.3s ease;
+}
+
+.accordion-item-custom:hover {
+  box-shadow: 0 5px 20px rgba(102, 126, 234, 0.15);
+  border-color: #667eea;
+}
+
+.accordion-header-custom {
+  padding: 18px 25px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.accordion-header-custom:hover {
+  background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%);
+}
+
+.accordion-header-active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  color: white !important;
+  border-bottom: 2px solid #5568d3;
+}
+
+/* Step Number Circles */
+.step-number-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #e9ecef;
+  color: #495057;
+  font-size: 16px;
+  font-weight: 700;
+  margin-right: 15px;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+.step-active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+  animation: pulse 2s infinite;
+}
+
+.step-completed {
+  background: linear-gradient(135deg, #34c38f 0%, #2a9d70 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(52, 195, 143, 0.4);
+}
+
+.step-incomplete {
+  background: linear-gradient(135deg, #f46a6a 0%, #e84545 100%);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(244, 106, 106, 0.4);
+  animation: shake 0.5s;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
+}
+
+/* Form Fields */
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-label {
+  font-weight: 600;
+  color: #2d3748;
+  margin-bottom: 8px;
+}
+
+.form-control, .form-select {
+  border: 2px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 15px;
+  transition: all 0.3s ease;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.invalid-feedback {
+  font-size: 0.875rem;
+  color: #f46a6a;
+  font-weight: 500;
+}
+
+/* Buttons */
+.btn-action {
+  border-radius: 8px;
+  padding: 10px 25px;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+}
+
+.btn-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+}
+
+.btn-secondary {
+  background: #6c757d;
+  border: none;
+}
+
+.btn-secondary:hover {
+  background: #5a6268;
+  transform: translateY(-2px);
+}
+
+.btn-success {
+  background: linear-gradient(135deg, #34c38f 0%, #2a9d70 100%);
+  border: none;
+}
+
+.btn-success:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(52, 195, 143, 0.4);
+}
+
+/* Card Design */
+.card-design {
+  background: #f8f9fa;
+  padding: 25px;
+  border-radius: 12px !important;
+  border: 1px solid #e2e8f0;
+}
+
+.card-body {
+  background: none;
+  padding: 30px;
+  overflow: visible;
+}
+
+/* React Select Dropdown Fix */
+.blue-select .react-select__menu {
+  z-index: 9999 !important;
+  background: white;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3) !important;
+}
+
+.react-select__menu-portal {
+  z-index: 9999 !important;
+}
+
+.react-select__menu {
+  background: white !important;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3) !important;
+  border: 1px solid #e2e8f0 !important;
+}
+
+.react-select__menu-list {
+  background: white !important;
+}
+
+.react-select__option {
+  background: white !important;
+}
+
+.react-select__option:hover {
+  background: #f0f0f0 !important;
+}
+
+.react-select__option--is-selected {
+  background: #667eea !important;
+  color: white !important;
+}
+
+.react-select__option--is-focused {
+  background: #e8ebff !important;
+}

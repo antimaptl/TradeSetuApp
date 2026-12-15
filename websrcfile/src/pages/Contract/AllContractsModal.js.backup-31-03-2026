@@ -1,0 +1,572 @@
+// This is a helper component for the contract details modal with tabs
+// Import this into AllContracts.js and replace the existing modal
+
+import React, { useState } from 'react';
+import { Modal, ModalHeader, ModalBody, Row, Col, Card, CardBody, Badge, Nav, NavItem, NavLink, TabContent, TabPane, Table } from 'reactstrap';
+import classnames from 'classnames';
+
+const ContractDetailsModal = ({ isOpen, toggle, contract, getStatusBadgeColor }) => {
+    const [activeTab, setActiveTab] = useState('all');
+
+    const toggleTab = (tab) => {
+        if (activeTab !== tab) setActiveTab(tab);
+    };
+
+    if (!contract) return null;
+
+    // Basic Info Component
+    const BasicInfo = () => (
+        <Card className="border-0 shadow-sm mb-3">
+            <CardBody>
+                <h5 className="text-primary mb-3">
+                    <i className="mdi mdi-information-outline me-2"></i>
+                    Basic Information
+                </h5>
+                <Row className="mb-2">
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-file-document text-primary font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Contract Number</p>
+                                <p className="mb-0 font-weight-medium">{contract.contract_number}</p>
+                            </div>
+                        </div>
+                    </Col>
+                    {contract.broker_for && (
+                        <Col md={4}>
+                            <div className="d-flex align-items-start mb-3">
+                                <i className="mdi mdi-account-tie text-info font-size-18 me-2 mt-1"></i>
+                                <div>
+                                    <p className="text-muted mb-0 font-size-12">Broker For</p>
+                                    <Badge color="info" className="text-capitalize font-size-12">
+                                        {contract.broker_for}
+                                    </Badge>
+                                </div>
+                            </div>
+                        </Col>
+                    )}
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-truck text-warning font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Transportation</p>
+                                <p className="mb-0 font-weight-medium text-capitalize">{contract.transportation_by || '-'}</p>
+                            </div>
+                        </div>
+                    </Col>
+                </Row>
+                <Row>
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-file-outline text-success font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Incoterm</p>
+                                <p className="mb-0 font-weight-medium">{contract.incoterm || '-'}</p>
+                            </div>
+                        </div>
+                    </Col>
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-domain text-danger font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Entity</p>
+                                <p className="mb-0 font-weight-medium">{contract.entity_name || '-'}</p>
+                            </div>
+                        </div>
+                    </Col>
+                </Row>
+            </CardBody>
+        </Card>
+    );
+
+    // Parties Info Component  
+    const PartiesInfo = () => (
+        <Card className="border-0 shadow-sm mb-3">
+            <CardBody>
+                <h5 className="text-primary mb-3">
+                    <i className="mdi mdi-account-multiple-outline me-2"></i>
+                    Parties Information
+                </h5>
+                <Row>
+                    <Col md={6}>
+                        <div className="border-end pe-3">
+                            <h6 className="text-success mb-3">
+                                <i className="mdi mdi-account-arrow-right me-1"></i>
+                                Seller Details
+                            </h6>
+                            <div className="mb-2">
+                                <p className="text-muted mb-0 font-size-12">Seller Name</p>
+                                <p className="mb-2 font-weight-medium">{contract.seller_name || '-'}</p>
+                            </div>
+                            <div className="mb-2">
+                                <p className="text-muted mb-0 font-size-12">Representative</p>
+                                <p className="mb-2">{contract.seller_representative_name || '-'}</p>
+                            </div>
+                            {contract.seller_broker_name && (
+                                <>
+                                    <div className="mb-2">
+                                        <p className="text-muted mb-0 font-size-12">Broker</p>
+                                        <p className="mb-2">{contract.seller_broker_name}</p>
+                                    </div>
+                                    <div className="mb-2">
+                                        <p className="text-muted mb-0 font-size-12">Broker Representative</p>
+                                        <p className="mb-2">{contract.seller_broker_representative_name || '-'}</p>
+                                    </div>
+                                </>
+                            )}
+                            {contract.seller_brokerage_amount && (
+                                <div className="mb-2">
+                                    <p className="text-muted mb-0 font-size-12">Brokerage Amount</p>
+                                    <p className="mb-0 font-weight-medium text-success">
+                                        ₹{contract.seller_brokerage_amount} {contract.seller_brokerage_amount_unit || ''}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    </Col>
+                    <Col md={6}>
+                        <div className="ps-3">
+                            <h6 className="text-info mb-3">
+                                <i className="mdi mdi-account-arrow-left me-1"></i>
+                                Buyer Details
+                            </h6>
+                            <div className="mb-2">
+                                <p className="text-muted mb-0 font-size-12">Buyer Name</p>
+                                <p className="mb-2 font-weight-medium">{contract.buyer_name || '-'}</p>
+                            </div>
+                            <div className="mb-2">
+                                <p className="text-muted mb-0 font-size-12">Representative</p>
+                                <p className="mb-2">{contract.buyer_representative_name || '-'}</p>
+                            </div>
+                            {contract.buyer_broker_name && (
+                                <>
+                                    <div className="mb-2">
+                                        <p className="text-muted mb-0 font-size-12">Broker</p>
+                                        <p className="mb-2">{contract.buyer_broker_name}</p>
+                                    </div>
+                                    <div className="mb-2">
+                                        <p className="text-muted mb-0 font-size-12">Broker Representative</p>
+                                        <p className="mb-2">{contract.buyer_broker_representative_name || '-'}</p>
+                                    </div>
+                                </>
+                            )}
+                            {contract.buyer_brokerage_amount && (
+                                <div className="mb-2">
+                                    <p className="text-muted mb-0 font-size-12">Brokerage Amount</p>
+                                    <p className="mb-0 font-weight-medium text-info">
+                                        ₹{contract.buyer_brokerage_amount} {contract.buyer_brokerage_amount_unit || ''}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    </Col>
+                </Row>
+            </CardBody>
+        </Card>
+    );
+
+    // Delivery Info Component
+    const DeliveryInfo = () => (
+        <Card className="border-0 shadow-sm mb-3">
+            <CardBody>
+                <h5 className="text-primary mb-3">
+                    <i className="mdi mdi-map-marker-path me-2"></i>
+                    Delivery Information
+                </h5>
+                <Row className="mb-2">
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-map-marker text-success font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Origin</p>
+                                <p className="mb-0 font-weight-medium">{contract.origin || '-'}</p>
+                            </div>
+                        </div>
+                    </Col>
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-map-marker-check text-danger font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Destination</p>
+                                <p className="mb-0 font-weight-medium">{contract.destination || '-'}</p>
+                            </div>
+                        </div>
+                    </Col>
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-truck-delivery text-warning font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Delivery Basis</p>
+                                <p className="mb-0 font-weight-medium">{contract.delivery_basis || '-'}</p>
+                            </div>
+                        </div>
+                    </Col>
+                </Row>
+                <Row>
+                    <Col md={6}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-calendar-range text-info font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Delivery Period</p>
+                                <p className="mb-0 font-weight-medium">
+                                    {contract.delivery_period_from || '-'} to {contract.delivery_period_to || '-'}
+                                </p>
+                            </div>
+                        </div>
+                    </Col>
+                    <Col md={6}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-clipboard-check text-primary font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Final Quantity/Quality At</p>
+                                <p className="mb-0 font-weight-medium">{contract.quantity_quality_final_at || '-'}</p>
+                            </div>
+                        </div>
+                    </Col>
+                </Row>
+            </CardBody>
+        </Card>
+    );
+
+    // Payment Info Component
+    const PaymentInfo = () => (
+        <Card className="border-0 shadow-sm mb-3">
+            <CardBody>
+                <h5 className="text-primary mb-3">
+                    <i className="mdi mdi-cash-multiple me-2"></i>
+                    Payment Terms
+                </h5>
+                <Row>
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-cash text-success font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Payment Term</p>
+                                <p className="mb-0 font-weight-medium">{contract.payment_term || '-'}</p>
+                            </div>
+                        </div>
+                    </Col>
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-clock-outline text-info font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Free Time</p>
+                                <p className="mb-0 font-weight-medium">
+                                    {contract.free_time || '-'} {contract.free_time_unit || ''}
+                                </p>
+                            </div>
+                        </div>
+                    </Col>
+                    <Col md={4}>
+                        <div className="d-flex align-items-start mb-3">
+                            <i className="mdi mdi-alert-circle text-warning font-size-18 me-2 mt-1"></i>
+                            <div>
+                                <p className="text-muted mb-0 font-size-12">Demurrage</p>
+                                <p className="mb-0 font-weight-medium">
+                                    {contract.demurrage || '-'} {contract.demurrage_unit || ''}
+                                </p>
+                            </div>
+                        </div>
+                    </Col>
+                </Row>
+                {contract.others_terms && (
+                    <div className="mt-3">
+                        <h6 className="text-secondary mb-2">
+                            <i className="mdi mdi-text-box-outline me-1"></i>
+                            Other Terms
+                        </h6>
+                        <p className="mb-0 text-muted">{contract.others_terms}</p>
+                    </div>
+                )}
+            </CardBody>
+        </Card>
+    );
+
+    // Commodities Info Component
+    const CommoditiesInfo = () => (
+        <Card className="border-0 shadow-sm mb-3">
+            <CardBody>
+                <h5 className="text-primary mb-3">
+                    <i className="mdi mdi-package-variant me-2"></i>
+                    Commodity Details ({contract.commodityDetails?.length || 0})
+                </h5>
+                {contract.commodityDetails && contract.commodityDetails.length > 0 ? (
+                    contract.commodityDetails.map((detail, index) => (
+                        <Card key={detail.id} className="border border-primary mb-3">
+                            <CardBody className="bg-soft-light">
+                                <div className="d-flex justify-content-between align-items-center mb-3">
+                                    <h6 className="text-primary mb-0">
+                                        <i className="mdi mdi-package me-1"></i>
+                                        Commodity #{index + 1}
+                                    </h6>
+                                    <Badge color="primary" className="font-size-12">
+                                        {detail.commodity_name}
+                                    </Badge>
+                                </div>
+                                <Row className="mb-2">
+                                    <Col md={4}>
+                                        <div className="mb-3">
+                                            <p className="text-muted mb-0 font-size-12">Commodity</p>
+                                            <p className="mb-0 font-weight-medium">{detail.commodity_name || '-'}</p>
+                                        </div>
+                                    </Col>
+                                    <Col md={4}>
+                                        <div className="mb-3">
+                                            <p className="text-muted mb-0 font-size-12">Subcategory</p>
+                                            <p className="mb-0 font-weight-medium">{detail.commodity_subcategory_name || '-'}</p>
+                                        </div>
+                                    </Col>
+                                    <Col md={4}>
+                                        <div className="mb-3">
+                                            <p className="text-muted mb-0 font-size-12">Variety</p>
+                                            <p className="mb-0 font-weight-medium">{detail.commodity_variety_name || '-'}</p>
+                                        </div>
+                                    </Col>
+                                </Row>
+                                <Row className="mb-2">
+                                    <Col md={4}>
+                                        <div className="mb-3">
+                                            <p className="text-muted mb-0 font-size-12">Price</p>
+                                            <p className="mb-0 font-weight-medium text-success">
+                                                <i className="mdi mdi-currency-inr me-1"></i>
+                                                {detail.price} per {detail.price_unit || ''}
+                                            </p>
+                                        </div>
+                                    </Col>
+                                    <Col md={4}>
+                                        <div className="mb-3">
+                                            <p className="text-muted mb-0 font-size-12">Quantity</p>
+                                            <p className="mb-0 font-weight-medium text-info">
+                                                <i className="mdi mdi-weight me-1"></i>
+                                                {detail.quantity} {detail.quantity_unit || ''}
+                                            </p>
+                                        </div>
+                                    </Col>
+                                    <Col md={4}>
+                                        <div className="mb-3">
+                                            <p className="text-muted mb-0 font-size-12">Tolerance</p>
+                                            <p className="mb-0 font-weight-medium text-warning">
+                                                <i className="mdi mdi-percent me-1"></i>
+                                                {detail.quantity_tolerance}%
+                                            </p>
+                                        </div>
+                                    </Col>
+                                </Row>
+                                
+                                {/* Quality Rebate Details Table */}
+                                {detail.quality_rebate_details && detail.quality_rebate_details.length > 0 && (
+                                    <div className="mt-3">
+                                        <h6 className="text-secondary mb-2">
+                                            <i className="mdi mdi-table me-1"></i>
+                                            Quality Rebate Details
+                                        </h6>
+                                        <div className="table-responsive">
+                                            <Table bordered size="sm" className="mb-0">
+                                                <thead className="bg-light">
+                                                    <tr>
+                                                        <th className="font-size-12">Description</th>
+                                                        <th className="font-size-12">Parameters Limit</th>
+                                                        <th className="font-size-12">Rebate Schedule</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {detail.quality_rebate_details.map((rebate, idx) => (
+                                                        <tr key={idx}>
+                                                            <td className="font-size-13">{rebate.description || '-'}</td>
+                                                            <td className="font-size-13">{rebate.parameters_limit || '-'}</td>
+                                                            <td className="font-size-13">{rebate.rebate_schedule || '-'}</td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </Table>
+                                        </div>
+                                    </div>
+                                )}
+                            </CardBody>
+                        </Card>
+                    ))
+                ) : (
+                    <p className="text-muted">No commodity details available</p>
+                )}
+            </CardBody>
+        </Card>
+    );
+
+    return (
+        <Modal isOpen={isOpen} toggle={toggle} size="xl" backdrop="static">
+            <ModalHeader toggle={toggle} className="border-bottom-0 pb-0">
+                <div className="w-100">
+                    <h4 className="mb-0 text-dark fw-bold">Contract Details</h4>
+                    <div className="border-bottom border-primary border-3 mt-2" style={{ width: '80px' }}></div>
+                </div>
+            </ModalHeader>
+            <ModalBody className="p-0">{/* Header Info */}
+                <div className="bg-soft-primary p-4 border-bottom">
+                    <Row className="align-items-center">
+                        <Col md={8}>
+                            <div className="d-flex align-items-center">
+                                <div className="me-3">
+                                    <i className="bx bx-file text-primary font-size-48"></i>
+                                </div>
+                                <div>
+                                    <h4 className="mb-1 text-primary">{contract.contract_number}</h4>
+                                    <p className="text-muted mb-0">
+                                        <i className="mdi mdi-calendar me-1"></i>
+                                        Created: {new Date(contract.created_at).toLocaleDateString()}
+                                    </p>
+                                </div>
+                            </div>
+                        </Col>
+                        <Col md={4} className="text-end">
+                            <Badge 
+                                color={getStatusBadgeColor(contract.status)} 
+                                className="text-capitalize px-3 py-2 font-size-14"
+                                style={{ letterSpacing: '0.5px' }}
+                            >
+                                <i className="mdi mdi-check-circle me-1"></i>
+                                {contract.status || 'pending'}
+                            </Badge>
+                        </Col>
+                    </Row>
+                </div>
+
+                {/* Tabs Navigation */}
+                <Nav tabs className="nav-tabs-custom nav-justified bg-light">
+                    <NavItem>
+                        <NavLink
+                            style={{ cursor: "pointer" }}
+                            className={classnames({ active: activeTab === 'all' })}
+                            onClick={() => { toggleTab('all'); }}
+                        >
+                            <i className="mdi mdi-view-grid me-1"></i>
+                            <span className="d-none d-sm-inline">All</span>
+                        </NavLink>
+                    </NavItem>
+                    <NavItem>
+                        <NavLink
+                            style={{ cursor: "pointer" }}
+                            className={classnames({ active: activeTab === 'basic' })}
+                            onClick={() => { toggleTab('basic'); }}
+                        >
+                            <i className="mdi mdi-information-outline me-1"></i>
+                            <span className="d-none d-sm-inline">Basic</span>
+                        </NavLink>
+                    </NavItem>
+                    <NavItem>
+                        <NavLink
+                            style={{ cursor: "pointer" }}
+                            className={classnames({ active: activeTab === 'parties' })}
+                            onClick={() => { toggleTab('parties'); }}
+                        >
+                            <i className="mdi mdi-account-multiple me-1"></i>
+                            <span className="d-none d-sm-inline">Parties</span>
+                        </NavLink>
+                    </NavItem>
+                    <NavItem>
+                        <NavLink
+                            style={{ cursor: "pointer" }}
+                            className={classnames({ active: activeTab === 'delivery' })}
+                            onClick={() => { toggleTab('delivery'); }}
+                        >
+                            <i className="mdi mdi-truck-delivery me-1"></i>
+                            <span className="d-none d-sm-inline">Delivery</span>
+                        </NavLink>
+                    </NavItem>
+                    <NavItem>
+                        <NavLink
+                            style={{ cursor: "pointer" }}
+                            className={classnames({ active: activeTab === 'payment' })}
+                            onClick={() => { toggleTab('payment'); }}
+                        >
+                            <i className="mdi mdi-cash-multiple me-1"></i>
+                            <span className="d-none d-sm-inline">Payment</span>
+                        </NavLink>
+                    </NavItem>
+                    <NavItem>
+                        <NavLink
+                            style={{ cursor: "pointer" }}
+                            className={classnames({ active: activeTab === 'commodities' })}
+                            onClick={() => { toggleTab('commodities'); }}
+                        >
+                            <i className="mdi mdi-package-variant me-1"></i>
+                            <span className="d-none d-sm-inline">Commodities</span>
+                        </NavLink>
+                    </NavItem>
+                </Nav>
+
+                {/* Tabs Content */}
+                <TabContent activeTab={activeTab} className="p-4" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+                    {/* All Tab */}
+                    <TabPane tabId="all">
+                        <BasicInfo />
+                        <PartiesInfo />
+                        {(contract.origin || contract.destination || contract.delivery_period_from) && <DeliveryInfo />}
+                        {(contract.payment_term || contract.free_time) && <PaymentInfo />}
+                        {contract.commodityDetails && contract.commodityDetails.length > 0 && <CommoditiesInfo />}
+                        
+                        {/* Timestamps */}
+                        <Card className="border-0 shadow-sm bg-soft-light">
+                            <CardBody>
+                                <Row>
+                                    <Col md={6}>
+                                        <div className="d-flex align-items-center">
+                                            <i className="mdi mdi-clock-outline text-muted font-size-18 me-2"></i>
+                                            <div>
+                                                <p className="text-muted mb-0 font-size-12">Created At</p>
+                                                <p className="mb-0 font-size-13">{new Date(contract.created_at).toLocaleString()}</p>
+                                            </div>
+                                        </div>
+                                    </Col>
+                                    <Col md={6}>
+                                        <div className="d-flex align-items-center">
+                                            <i className="mdi mdi-update text-muted font-size-18 me-2"></i>
+                                            <div>
+                                                <p className="text-muted mb-0 font-size-12">Updated At</p>
+                                                <p className="mb-0 font-size-13">{new Date(contract.updated_at).toLocaleString()}</p>
+                                            </div>
+                                        </div>
+                                    </Col>
+                                </Row>
+                            </CardBody>
+                        </Card>
+                    </TabPane>
+
+                    {/* Basic Tab */}
+                    <TabPane tabId="basic">
+                        <BasicInfo />
+                    </TabPane>
+
+                    {/* Parties Tab */}
+                    <TabPane tabId="parties">
+                        <PartiesInfo />
+                    </TabPane>
+
+                    {/* Delivery Tab */}
+                    <TabPane tabId="delivery">
+                        {(contract.origin || contract.destination || contract.delivery_period_from) ? (
+                            <DeliveryInfo />
+                        ) : (
+                            <p className="text-muted">No delivery information available</p>
+                        )}
+                    </TabPane>
+
+                    {/* Payment Tab */}
+                    <TabPane tabId="payment">
+                        {(contract.payment_term || contract.free_time) ? (
+                            <PaymentInfo />
+                        ) : (
+                            <p className="text-muted">No payment information available</p>
+                        )}
+                    </TabPane>
+
+                    {/* Commodities Tab */}
+                    <TabPane tabId="commodities">
+                        <CommoditiesInfo />
+                    </TabPane>
+                </TabContent>
+            </ModalBody>
+        </Modal>
+    );
+};
+
+export default ContractDetailsModal;
