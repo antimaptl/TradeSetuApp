@@ -25,6 +25,7 @@ import {
 } from '../../store/slices/LoadingAndUnloading/loadingSlice';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { getContractMyRoleRequest, resetContractDetails } from '../../store/slices/contract/contractDetails/contractDetailsSlice';
+import { parseContractRolePermissions } from '../../services/contract/contractPermissions';
 
 const { width } = Dimensions.get('window');
 
@@ -93,7 +94,8 @@ const AddLoading = ({ navigation }) => {
     useEffect(() => {
         if (pendingContract && !myRoleLoading) {
             if (myRole) {
-                if (myRole.permissions?.can_create_loading) {
+                const roleInfo = parseContractRolePermissions(myRole);
+                if (roleInfo.canCreateLoading) {
                     setSelectedContract(pendingContract);
                     setSelectedAction('Update New Loading'); // Reset to default
                     setActionModalVisible(true);
@@ -107,7 +109,7 @@ const AddLoading = ({ navigation }) => {
                     setCustomAlert({
                         visible: true,
                         title: "Access Denied",
-                        message: myRole.message || "You do not have permission for this action. Only Seller can perform loading operations!",
+                        message: "Only Seller can perform loading operations!",
                         type: "error"
                     });
                 }

@@ -16,6 +16,7 @@ TradeSetu.zip
 
 # Signing credentials
 *.keystore
+!debug.keystore
 *.jks
 
 # Environment files

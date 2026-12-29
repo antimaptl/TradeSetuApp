@@ -1,0 +1,20 @@
+import { useEffect, useState } from 'react';
+
+/**
+ * Returns a debounced copy of `value` that updates only after `delay` ms of inactivity.
+ */
+export function useDebouncedValue<T>(value: T, delay: number = 300): T {
+    const [debouncedValue, setDebouncedValue] = useState<T>(value);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            setDebouncedValue(value);
+        }, delay);
+
+        return () => clearTimeout(timer);
+    }, [value, delay]);
+
+    return debouncedValue;
+}
+
+export default useDebouncedValue;

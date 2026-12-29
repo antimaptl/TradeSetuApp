@@ -8,6 +8,7 @@ import Feather from 'react-native-vector-icons/Feather';
 import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { getAllContractsRequest } from '../../store/slices/contract/allContract/allContractSlice';
+import SearchBar from '../../components/SearchBar';
 
 const { width } = Dimensions.get('window');
 
@@ -165,31 +166,12 @@ const SettleRequest = () => {
                     </View>
 
                     {/* Search */}
-                    <View style={{
-                        marginBottom: 18,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        backgroundColor: COLORS.white,
-                        paddingHorizontal: 16,
-                        borderRadius: 16,
-                        height: 52,
-                        borderWidth: 1.5,
-                        borderColor: '#F0EAF0',
-                        shadowColor: COLORS.primary,
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.03,
-                        shadowRadius: 6,
-                        elevation: 3
-                    }}>
-                        <Feather name="search" size={20} color={COLORS.primary} />
-                        <TextInput
-                            style={{ ...FONTS.font, flex: 1, marginLeft: 12, color: COLORS.title, fontWeight: '500' }}
-                            placeholder="Search by ID, Contract, Seller or Buyer..."
-                            placeholderTextColor={COLORS.label}
-                            value={searchText}
-                            onChangeText={setSearchText}
-                        />
-                    </View>
+                    <SearchBar
+                        placeholder="Search by ID, Contract, Seller or Buyer..."
+                        value={searchText}
+                        onChangeText={setSearchText}
+                        containerStyle={{ marginBottom: 18 }}
+                    />
 
                     {/* List */}
                     {isLoading && !refreshing ? (

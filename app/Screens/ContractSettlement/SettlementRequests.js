@@ -16,6 +16,7 @@ import {
 } from '../../store/slices/contract/contractSettlement/contractSettlementSlice';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CustomAlert from '../../components/Modal/CustomAlert';
+import SearchBar from '../../components/SearchBar';
 
 const { width, height } = Dimensions.get('window');
 
@@ -425,31 +426,12 @@ const SettlementRequests = () => {
                     </View>
 
                     {/* Search Bar */}
-                    <View style={{
-                        marginBottom: 18,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        backgroundColor: COLORS.white,
-                        paddingHorizontal: 16,
-                        borderRadius: 16,
-                        height: 52,
-                        borderWidth: 1.5,
-                        borderColor: '#F0EAF0',
-                        shadowColor: COLORS.primary,
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.03,
-                        shadowRadius: 6,
-                        elevation: 3
-                    }}>
-                        <Feather name="search" size={20} color={COLORS.primary} />
-                        <TextInput
-                            style={{ ...FONTS.font, flex: 1, marginLeft: 12, color: COLORS.title, fontWeight: '500' }}
-                            placeholder="Search by ID, Contract, Seller, Buyer..."
-                            placeholderTextColor={COLORS.label}
-                            value={searchText}
-                            onChangeText={setSearchText}
-                        />
-                    </View>
+                    <SearchBar
+                        placeholder="Search by ID, Contract, Seller, Buyer..."
+                        value={searchText}
+                        onChangeText={setSearchText}
+                        containerStyle={{ marginBottom: 18 }}
+                    />
 
                     {/* List Content */}
                     {isPageLoading && !refreshing ? (

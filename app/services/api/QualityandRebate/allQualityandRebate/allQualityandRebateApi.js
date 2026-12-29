@@ -14,6 +14,17 @@ export const getAllQualityRebateSchedulesApi = () => {
 };
 
 /**
+ * Filter quality rebate schedules by company_id and commodity_id
+ * @param {Object} params - { company_id, commodity_id }
+ * @returns {Promise} Response with filtered schedules
+ */
+export const filterQualityRebateSchedulesApi = ({ company_id, commodity_id }) => {
+  const params = { company_id, commodity_id };
+  console.log('[QUALITY SCHEDULE FILTER API] GET', QUALITY_REBATE_ENDPOINTS.FILTER_QUALITY_REBATE_SCHEDULES, 'Params:', JSON.stringify(params));
+  return axiosInstance.get(QUALITY_REBATE_ENDPOINTS.FILTER_QUALITY_REBATE_SCHEDULES, { params });
+};
+
+/**
  * Update quality rebate schedule
  * @param {String} id - Schedule ID
  * @param {Object} scheduleData - Updated schedule data

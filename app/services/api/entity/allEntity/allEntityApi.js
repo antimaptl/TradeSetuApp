@@ -7,10 +7,15 @@ import { ENTITY_ENDPOINTS } from '../../../../constants/apiEndpoints';
 
 /**
  * Get all entities
+ * @param {Object} [params] - Optional query params (e.g. { status: 'active', register_type: 'Broker' })
  * @returns {Promise} Response with array of entities
  */
-export const getAllEntitiesApi = () => {
-    return axiosInstance.get(ENTITY_ENDPOINTS.GET_ALL_ENTITIES);
+export const getAllEntitiesApi = (params) => {
+    const config = params && typeof params === 'object' && Object.keys(params).length > 0
+        ? { params }
+        : undefined;
+    console.log('[ENTITY API] GET', ENTITY_ENDPOINTS.GET_ALL_ENTITIES, 'Params:', JSON.stringify(config?.params || {}));
+    return axiosInstance.get(ENTITY_ENDPOINTS.GET_ALL_ENTITIES, config);
 };
 
 /**

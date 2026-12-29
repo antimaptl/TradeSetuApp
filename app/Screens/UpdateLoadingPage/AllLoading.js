@@ -18,6 +18,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
+import SearchBar from '../../components/SearchBar';
 import Feather from "react-native-vector-icons/Feather";
 import { fetchContractLoadingsRequest } from '../../store/slices/LoadingAndUnloading/loadingSlice';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -253,21 +254,11 @@ const AllLoading = ({ navigation }) => {
 
             {/* Search Input Box */}
             <View style={{ paddingHorizontal: 15, marginVertical: 10 }}>
-                <View style={styles.searchBox}>
-                    <Feather name="search" size={18} color={'#9ca3af'} />
-                    <TextInput
-                        style={styles.searchInput}
-                        placeholder="Search contract, truck, driver, etc."
-                        placeholderTextColor={'#9ca3af'}
-                        value={loadingSearchQuery}
-                        onChangeText={setLoadingSearchQuery}
-                    />
-                    {loadingSearchQuery.length > 0 && (
-                        <TouchableOpacity onPress={() => setLoadingSearchQuery('')}>
-                            <Feather name="x" size={18} color={'#9ca3af'} />
-                        </TouchableOpacity>
-                    )}
-                </View>
+                <SearchBar
+                    placeholder="Search contract, truck, driver, etc."
+                    value={loadingSearchQuery}
+                    onChangeText={setLoadingSearchQuery}
+                />
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6, paddingHorizontal: 4 }}>
                     <Text style={{ ...FONTS.fontXs, color: '#9ca3af', fontWeight: '600' }}>
                         {groupedLoadings.length} Contract{groupedLoadings.length !== 1 ? 's' : ''} • {filteredLoadings.length} Trip{filteredLoadings.length !== 1 ? 's' : ''}

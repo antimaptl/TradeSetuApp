@@ -1,4 +1,5 @@
 import { call, put, takeLatest } from 'redux-saga/effects';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   logoutRequest,
   logoutSuccess,
@@ -8,6 +9,18 @@ import { logoutApi } from '../../../../services/api/authApi';
 import { tokenStorage } from '../../../../services/storage/tokenStorage';
 import { userStorage } from '../../../../services/storage/userStorage';
 import { logoutSuccess as authLogoutSuccess } from '../authSlice';
+
+const clearContractDrafts = async () => {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const draftKeys = keys.filter(key => key.startsWith('@tradesetu_contract_draft_v1'));
+    if (draftKeys.length > 0) {
+      await AsyncStorage.multiRemove(draftKeys);
+    }
+  } catch (err) {
+    console.warn('[LogoutSaga] Failed to clear contract drafts:', err?.message);
+  }
+};
 
 /**
  * Logout Saga
@@ -21,6 +34,7 @@ function* logoutSaga() {
     // Clear all stored data
     yield call(tokenStorage.clearAll);
     yield call(userStorage.removeUser);
+    yield call(clearContractDrafts);
 
     // Dispatch success action to logout slice
     yield put(logoutSuccess());
@@ -34,6 +48,7 @@ function* logoutSaga() {
     // Even if API fails, clear local data
     yield call(tokenStorage.clearAll);
     yield call(userStorage.removeUser);
+    yield call(clearContractDrafts);
     yield put(authLogoutSuccess());
   }
 }

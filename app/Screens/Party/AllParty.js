@@ -1,6 +1,6 @@
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, Modal, Animated, Dimensions, Easing, Alert, ActivityIndicator, TouchableWithoutFeedback, RefreshControl } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Modal, Animated, Dimensions, Easing, ActivityIndicator, TouchableWithoutFeedback, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
@@ -18,6 +18,17 @@ import {
 } from '../../store/slices/party/allParty';
 import { showAlert } from '../../store/slices/alert/alertSlice';
 import FloatingButton from '../../components/Button/FloatingButton';
+import ModernFilterBar from '../../components/Filter/ModernFilterBar';
+import EmptyState from '../../components/EmptyState';
+
+const registerTypeFilterOptions = [
+    { value: 'all', label: 'All Register Types' },
+    { value: 'Trader', label: 'Trader' },
+    { value: 'Broker', label: 'Broker' },
+    { value: 'Both', label: 'Both' },
+];
+
+const partySearchTerms = ['Party Name', 'PAN Number', 'GST Number', 'Register Type', 'Mobile'];
 
 const { width, height } = Dimensions.get('window');
 
@@ -128,8 +139,8 @@ const AllParty = () => {
     } = useSelector(state => state.allParty);
 
     const [searchText, setSearchText] = useState('');
-    const [filteredData, setFilteredData] = useState([]);
     const [activeTab, setActiveTab] = useState('all');
+    const [selectedRegisterType, setSelectedRegisterType] = useState('all');
     const [actionType, setActionType] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -146,11 +157,11 @@ const AllParty = () => {
     );
 
     const filters = [
-        { id: 'all', label: 'All', icon: 'list' },
-        { id: 'active', label: 'Active', icon: 'check-circle' },
-        { id: 'inactive', label: 'Inactive', icon: 'minus-circle' },
-        { id: 'send_requests', label: 'Send Requests', icon: 'send' },
-        { id: 'incoming', label: 'Incoming', icon: 'download' },
+        { value: 'all', label: 'All', icon: 'list' },
+        { value: 'active', label: 'Active', icon: 'check-circle' },
+        { value: 'inactive', label: 'Inactive', icon: 'minus-circle' },
+        { value: 'send_requests', label: 'Send Requests', icon: 'send' },
+        { value: 'incoming', label: 'Incoming', icon: 'download' },
     ];
 
     // Fetch parties on mount and when activeTab changes
@@ -236,32 +247,50 @@ const AllParty = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [deleteError, updateError, error, dispatch]);
 
-    const [isFiltering, setIsFiltering] = useState(false);
+    const filteredData = useMemo(() => {
+        if (!Array.isArray(parties)) return [];
 
-    useEffect(() => {
-        setIsFiltering(true);
-        const timer = setTimeout(() => {
-            let data = [...parties];
+        let data = parties;
 
-            // Filter by Search
-            if (searchText) {
-                data = data.filter(item => {
-                    const query = searchText.toLowerCase();
-                    const name = (item.party_name || item.name || '').toLowerCase();
-                    const pan = (item.pan_number || item.pan || '').toLowerCase();
-                    const gst = (item.gst_number || item.gstin || '').toLowerCase();
-                    const mobile = (item.mobile || '').toLowerCase();
+        if (selectedRegisterType !== 'all') {
+            data = data.filter((item) => {
+                const regType = (item.register_type || item.entity?.register_type || '').trim().toLowerCase();
+                if (selectedRegisterType === 'Both') {
+                    return regType === 'both' || regType === 'both trader and broker';
+                }
+                return regType === selectedRegisterType.toLowerCase();
+            });
+        }
 
-                    return name.includes(query) || pan.includes(query) || gst.includes(query) || mobile.includes(query);
-                });
-            }
+        if (searchText.trim()) {
+            const query = searchText.trim().toLowerCase();
+            data = data.filter((item) => {
+                const name = (item.party_name || item.name || '').toLowerCase();
+                const pan = (item.pan_number || item.pan || '').toLowerCase();
+                const gst = (item.gst_number || item.gstin || '').toLowerCase();
+                const registerType = (item.register_type || item.entity?.register_type || '').toLowerCase();
+                const mobile = (item.mobile || item.entity?.mobile || '').toLowerCase();
 
-            setFilteredData(data);
-            setIsFiltering(false);
-        }, 1000); // 1 second delay for "loading" effect
+                return (
+                    name.includes(query) ||
+                    pan.includes(query) ||
+                    gst.includes(query) ||
+                    registerType.includes(query) ||
+                    mobile.includes(query)
+                );
+            });
+        }
 
-        return () => clearTimeout(timer);
-    }, [searchText, parties]);
+        return data;
+    }, [parties, searchText, selectedRegisterType]);
+
+    const handleResetFilters = useCallback(() => {
+        setActiveTab('all');
+        setSelectedRegisterType('all');
+        setSearchText('');
+    }, []);
+
+    const isFilterActive = activeTab !== 'all' || selectedRegisterType !== 'all' || !!searchText.trim();
 
     const handleDeleteParty = () => {
         if (!selectedParty) return;
@@ -367,133 +396,66 @@ const AllParty = () => {
                     </TouchableOpacity>
                 }
             />
-            <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
+            <ScrollView
+                contentContainerStyle={{ paddingBottom: 100 }}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={onRefresh}
+                        colors={[COLORS.primary]}
+                    />
+                }
+            >
                 <View style={GlobalStyleSheet.container}>
-
-                    {/* Filters */}
-                    <ScrollView
-                        contentContainerStyle={{ paddingBottom: 20 }}
-                        refreshControl={
-                            <RefreshControl
-                                refreshing={refreshing}
-                                onRefresh={onRefresh}
-                                colors={[COLORS.primary]}
-                            />
-                        }
-                    >
-
-                        <View style={{ flexDirection: 'row', gap: 10 }}>
-                            {filters.map((filter) => {
-                                const isActive = activeTab === filter.id;
-                                return (
-                                    <TouchableOpacity
-                                        key={filter.id}
-                                        onPress={() => setActiveTab(filter.id)}
-                                        style={{
-                                            flexDirection: 'row',
-                                            alignItems: 'center',
-                                            paddingVertical: 8,
-                                            paddingHorizontal: 16,
-                                            borderRadius: 20,
-                                            backgroundColor: isActive ? COLORS.primary : 'transparent',
-                                            borderWidth: 1,
-                                            borderColor: isActive ? COLORS.primary : '#E3E3E3',
-                                            gap: 6,
-                                        }}
-                                    >
-                                        <Feather
-                                            name={filter.icon}
-                                            size={14}
-                                            color={isActive ? '#fff' : '#6A6A6A'}
-                                        />
-                                        <Text style={{
-                                            ...FONTS.font,
-                                            color: isActive ? '#fff' : '#6A6A6A',
-                                            fontWeight: isActive ? '600' : '400',
-                                            fontSize: 13,
-                                            top: -0.5
-                                        }}>
-                                            {filter.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                    </ScrollView>
-
-                    {/* Search Box */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-                        <View style={{
-                            flex: 1,
-                            backgroundColor: COLORS.white,
-                            borderRadius: SIZES.radius,
-                            paddingHorizontal: 15,
-                            height: 48,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            borderWidth: 1,
-                            borderColor: COLORS.borderColor,
-                            shadowColor: "rgba(0,0,0,0.5)",
-                            shadowOffset: { width: 0, height: 2 },
-                            shadowOpacity: 0.1,
-                            shadowRadius: 4,
-                            elevation: 2,
-                        }}>
-                            <Feather name="search" size={20} color={COLORS.text} />
-                            <TextInput
-                                style={{ ...FONTS.font, color: COLORS.title, flex: 1, marginLeft: 10, height: '100%' }}
-                                placeholder="Search by name, PAN, GST..."
-                                placeholderTextColor={COLORS.text}
-                                value={searchText}
-                                onChangeText={setSearchText}
-                            />
-                            {searchText.length > 0 && (
-                                <TouchableOpacity onPress={() => setSearchText('')}>
-                                    <Feather name="x" size={18} color={COLORS.textLight} />
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                        <TouchableOpacity
-                            style={{
-                                height: 48,
-                                width: 48,
-                                backgroundColor: COLORS.primary,
-                                borderRadius: SIZES.radius,
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                                shadowColor: COLORS.primary,
-                                shadowOffset: { width: 0, height: 4 },
-                                shadowOpacity: 0.3,
-                                shadowRadius: 5,
-                                elevation: 5,
-                            }}
-                        >
-                            <Feather name="search" size={22} color={COLORS.white} />
-                        </TouchableOpacity>
-                    </View>
+                    <ModernFilterBar
+                        tabs={filters}
+                        activeTab={activeTab}
+                        onTabChange={setActiveTab}
+                        scrollableTabs={true}
+                        showSearch={true}
+                        searchValue={searchText}
+                        onSearchChange={setSearchText}
+                        searchPlaceholder="Search by party name, PAN, GST, register type, or mobile..."
+                        searchAnimatedPrefix="Search by "
+                        searchAnimatedTerms={partySearchTerms}
+                        dropdownOptions={registerTypeFilterOptions}
+                        dropdownValue={selectedRegisterType}
+                        onDropdownChange={setSelectedRegisterType}
+                        dropdownPlaceholder="All Register Types"
+                        dropdownTitle="Filter by Register Type"
+                        onRefresh={onRefresh}
+                        isRefreshing={refreshing || isLoading}
+                        resultCount={filteredData.length}
+                        resultLabel="party"
+                        resultLabelPlural="parties"
+                        onReset={handleResetFilters}
+                    />
 
                     {/* Card List */}
-                    {isLoading || isFiltering ? (
+                    {isLoading ? (
                         <View style={{ padding: 40, alignItems: 'center' }}>
                             <ActivityIndicator size="large" color={COLORS.primary} />
                             <Text style={{ ...FONTS.font, color: COLORS.text, marginTop: 10 }}>Loading...</Text>
                         </View>
                     ) : filteredData.length > 0 ? (
-                        filteredData.map((item, index) => (
+                        filteredData.map((item) => (
                             <PartyCard key={item.id} data={item} openModal={openModal} showAddress={activeTab !== 'incoming'} />
                         ))
                     ) : (
-                        <View style={{ padding: 40, alignItems: 'center' }}>
-                            <Feather name="search" size={40} color={COLORS.borderColor} style={{ marginBottom: 10 }} />
-                            <Text style={{ ...FONTS.h6, color: COLORS.text, marginBottom: 5 }}>
-                                {searchText ? "No entity found with this name" : "No parties found"}
-                            </Text>
-                            {searchText && (
-                                <Text style={{ ...FONTS.font, color: COLORS.textLight, textAlign: 'center' }}>
-                                    Try checking the spelling or use a different keyword.
-                                </Text>
-                            )}
-                        </View>
+                        <EmptyState
+                            icon={isFilterActive ? 'search' : 'users'}
+                            title={isFilterActive ? 'No Matching Parties' : 'No Parties Found'}
+                            subtitle={
+                                isFilterActive
+                                    ? 'Try changing your search keyword or resetting the applied filters.'
+                                    : 'Add your first party to connect and start trading.'
+                            }
+                            actionLabel={isFilterActive ? 'Reset Filters' : undefined}
+                            actionIcon={isFilterActive ? 'rotate-ccw' : undefined}
+                            onActionPress={isFilterActive ? handleResetFilters : undefined}
+                        />
                     )}
 
                 </View>
@@ -719,7 +681,7 @@ const AllParty = () => {
                 </View>
             </Modal>
 
-            {/* <FloatingButton onPress={() => navigation.navigate('AddParty')} /> */}
+            <FloatingButton onPress={() => navigation.navigate('AddParty')} style={{ bottom: 60 }} />
 
         </SafeAreaView>
     );

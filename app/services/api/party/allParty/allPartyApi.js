@@ -7,22 +7,26 @@ import { PARTY_ENDPOINTS } from '../../../../constants/apiEndpoints';
 
 /**
  * Get all parties
+ * @param {String|Object} [statusOrParams] - Status string or query params object (e.g. { status: 'active', register_type: 'Broker' })
  * @returns {Promise} Response with array of all parties
  */
-export const getAllPartiesApi = (status) => {
-  if (status === 'incoming') {
+export const getAllPartiesApi = (statusOrParams) => {
+  if (statusOrParams === 'incoming') {
     return axiosInstance.get('/party/pending');
   }
   
-  const params = {};
-  if (status && status !== 'all') {
-    if (status === 'send_requests') {
+  let params = {};
+  if (statusOrParams && typeof statusOrParams === 'object') {
+    params = { ...statusOrParams };
+  } else if (statusOrParams && statusOrParams !== 'all') {
+    if (statusOrParams === 'send_requests') {
       params.status = 'pending_verification';
     } else {
-      params.status = status;
+      params.status = statusOrParams;
     }
   }
   
+  console.log('[PARTY API] GET', PARTY_ENDPOINTS.GET_ALL_PARTIES, 'Params:', JSON.stringify(params));
   return axiosInstance.get(PARTY_ENDPOINTS.GET_ALL_PARTIES, { params });
 };
 

@@ -8,6 +8,7 @@ import { useSelector } from 'react-redux';
 import axiosInstance from '../../services/api/axiosInstance';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
+import HeaderActionPill from '../../components/HeaderActionPill';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 
@@ -259,7 +260,18 @@ const AddTransportRequest = (props) => {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.backgroundColor }}>
-            <Header titleLeft leftIcon="back" title="Select Contract" />
+            <Header
+                titleLeft
+                leftIcon="back"
+                title="Select Contract"
+                rightActions={
+                    <HeaderActionPill
+                        label="All Requests"
+                        icon="navigation"
+                        navigateTo="AllTransportRequest"
+                    />
+                }
+            />
 
             {/* ── Sticky Filter Bar ── */}
             <View style={styles.filterBar}>

@@ -11,6 +11,7 @@ import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import Feather from 'react-native-vector-icons/Feather';
 import CustomAlert from '../../components/Modal/CustomAlert';
+import SearchBar from '../../components/SearchBar';
 
 // ─── Status Config ─────────────────────────────────────────────────────────────
 
@@ -298,21 +299,12 @@ const AllTransportRequest = () => {
             {/* ── Sticky Filter Bar ── */}
             <View style={styles.filterBar}>
                 {/* Search */}
-                <View style={styles.searchBarWrap}>
-                    <Feather name="search" size={16} color="#9ca3af" style={{ marginRight: 8 }} />
-                    <TextInput
-                        style={[FONTS.fontSm, styles.searchInput]}
-                        placeholder="Search request, contract, route..."
-                        placeholderTextColor="#9ca3af"
-                        value={searchText}
-                        onChangeText={setSearchText}
-                    />
-                    {searchText.length > 0 && (
-                        <TouchableOpacity onPress={() => setSearchText('')}>
-                            <Feather name="x" size={15} color="#9ca3af" />
-                        </TouchableOpacity>
-                    )}
-                </View>
+                <SearchBar
+                    placeholder="Search request, contract, route..."
+                    value={searchText}
+                    onChangeText={setSearchText}
+                    containerStyle={{ marginBottom: 10 }}
+                />
 
                 {/* Status Tabs */}
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7, paddingBottom: 4 }}>

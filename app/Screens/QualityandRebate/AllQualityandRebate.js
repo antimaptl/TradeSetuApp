@@ -11,6 +11,7 @@ import { getAllSchedulesRequest, deleteScheduleRequest, resetDeleteSchedule, upd
 import { getAllPartiesRequest } from '../../store/slices/party/allParty';
 import { getCategoriesRequest } from '../../store/slices/QualityandRebate/addQualityandRebate';
 import CustomAlert from '../../components/Modal/CustomAlert';
+import SearchBar from '../../components/SearchBar';
 import axiosInstance, { BASE_URL } from '../../services/api/axiosInstance';
 
 const { width } = Dimensions.get('window');
@@ -516,38 +517,12 @@ const AllQualityandRebate = () => {
                 <View style={GlobalStyleSheet.container}>
 
                     {/* Search Box */}
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-                        <View style={{
-                            flex: 1,
-                            backgroundColor: COLORS.white,
-                            borderRadius: SIZES.radius,
-                            paddingHorizontal: 15,
-                            height: 48,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            borderWidth: 1,
-                            borderColor: COLORS.borderColor,
-                            shadowColor: "rgba(0,0,0,0.5)",
-                            shadowOffset: { width: 0, height: 2 },
-                            shadowOpacity: 0.1,
-                            shadowRadius: 4,
-                            elevation: 2,
-                        }}>
-                            <Feather name="search" size={20} color={COLORS.text} />
-                            <TextInput
-                                style={{ ...FONTS.font, color: COLORS.title, flex: 1, marginLeft: 10, height: '100%' }}
-                                placeholder="Search by name, ID..."
-                                placeholderTextColor={COLORS.text}
-                                value={searchText}
-                                onChangeText={setSearchText}
-                            />
-                            {searchText.length > 0 && (
-                                <TouchableOpacity onPress={() => setSearchText('')}>
-                                    <Feather name="x" size={18} color={COLORS.textLight} />
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                    </View>
+                    <SearchBar
+                        placeholder="Search by name, ID..."
+                        value={searchText}
+                        onChangeText={setSearchText}
+                        containerStyle={{ marginBottom: 15 }}
+                    />
 
                     {isLoading ? (
                         <View style={{ paddingVertical: 50, alignItems: 'center' }}>

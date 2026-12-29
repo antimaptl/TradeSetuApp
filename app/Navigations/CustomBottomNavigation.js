@@ -1,7 +1,6 @@
 import React from 'react';
 import { Image, Text, TouchableOpacity, View, Animated } from 'react-native';
 import { COLORS, FONTS, SIZES } from '../constants/theme';
-import { useFocusEffect } from '@react-navigation/native';
 import FeatherIcon from 'react-native-vector-icons/Feather';
 import home from '../assets/images/icons/home.png';
 
@@ -11,42 +10,26 @@ import blog from '../assets/images/icons/blog.png';
 const CustomBottomNavigation = ({ state, descriptors, navigation }) => {
 
     const offset = React.useRef(new Animated.Value(0)).current;
+    const [barWidth, setBarWidth] = React.useState(SIZES.width);
+    const tabCount = state.routes.length || 4;
+    const tabWidth = barWidth / tabCount;
 
-    const activeTab = () => {
-        let toValue = 0;
-        switch (state.index) {
-            case 0:
-                toValue = 0;
-                break;
-            case 1:
-                toValue = SIZES.width / 4;
-                break;
-            case 2:
-                toValue = SIZES.width / 2;
-                break;
-            case 3:
-                toValue = SIZES.width - SIZES.width / 4;
-                break;
-            default:
-                toValue = 0;
-        }
-
+    React.useEffect(() => {
         Animated.timing(offset, {
-            toValue,
-            duration: 250,
+            toValue: state.index * tabWidth,
+            duration: 220,
             useNativeDriver: true,
         }).start();
-    }
-
-    useFocusEffect(
-        React.useCallback(() => {
-            activeTab();
-        }, [state.routes])
-    );
-
+    }, [state.index, tabWidth, offset]);
 
     return (
         <View
+            onLayout={(e) => {
+                const nextWidth = e.nativeEvent.layout.width;
+                if (nextWidth > 0 && nextWidth !== barWidth) {
+                    setBarWidth(nextWidth);
+                }
+            }}
             style={{
                 height: 60,
                 borderTopWidth: 1,
@@ -60,7 +43,7 @@ const CustomBottomNavigation = ({ state, descriptors, navigation }) => {
                 style={[{
                     transform: [{ translateX: offset }]
                 }, {
-                    width: '25%',
+                    width: `${100 / tabCount}%`,
                     position: 'absolute',
                     height: 5,
                     alignItems: 'center',
@@ -100,8 +83,7 @@ const CustomBottomNavigation = ({ state, descriptors, navigation }) => {
                     if (!isFocused && !event.defaultPrevented) {
                         navigation.navigate({ name: route.name, merge: true });
                     }
-                    activeTab();
-                }
+                };
 
                 return (
                     <View

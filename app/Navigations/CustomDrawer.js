@@ -23,11 +23,11 @@ const CustomDrawer = ({ navigation }) => {
     }, []);
 
     const navItem = [
-        {
-            icon: "home",
-            name: "Home",
-            navigate: "DrawerNavigation",
-        },
+        // {
+        //     icon: "home",
+        //     name: "Home",
+        //     navigate: "DrawerNavigation",
+        // },
         // {
         //     icon: "layers",
         //     name: "Products",
@@ -157,12 +157,12 @@ const CustomDrawer = ({ navigation }) => {
             name: "Contract",
             submenu: [
                 {
-                    name: "Create New Contract",
-                    navigate: "CreateNewContract",
-                },
-                {
                     name: "All Contracts",
                     navigate: "AllContract",
+                },
+                {
+                    name: "New Contract",
+                    navigate: "CreateNewContract",
                 },
                 {
                     name: "Amend Contract",

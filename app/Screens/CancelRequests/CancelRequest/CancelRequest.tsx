@@ -7,6 +7,8 @@ import Header from '../../../layout/Header';
 import Feather from 'react-native-vector-icons/Feather';
 // @ts-ignore
 import CustomAlert from '../../../components/Modal/CustomAlert';
+// @ts-ignore
+import SearchBar from '../../../components/SearchBar';
 import { COLORS, FONTS } from '../../../constants/theme';
 import { styles } from './styles';
 import { CancelRequestUIProps, CancelRequestItem } from './types';
@@ -14,6 +16,7 @@ import { CancelRequestUIProps, CancelRequestItem } from './types';
 const TypedHeader = Header as any;
 const TypedFeather = Feather as any;
 const TypedCustomAlert = CustomAlert as any;
+const TypedSearchBar = SearchBar as any;
 
 const DetailItem: React.FC<{ label: string; value: string; fullWidth?: boolean }> = ({ label, value, fullWidth = false }) => {
     return (
@@ -97,16 +100,12 @@ export const CancelRequestUI: React.FC<CancelRequestUIProps> = ({
                     </View>
 
                     {/* Search Bar */}
-                    <View style={styles.searchContainer}>
-                        <TypedFeather name="search" size={20} color={COLORS.primary} />
-                        <TextInput
-                            style={styles.searchInput}
-                            placeholder="Search by ID, Contract, Buyer or Seller..."
-                            placeholderTextColor={COLORS.label}
-                            value={searchText}
-                            onChangeText={setSearchText}
-                        />
-                    </View>
+                    <TypedSearchBar
+                        placeholder="Search by ID, Contract, Buyer or Seller..."
+                        value={searchText}
+                        onChangeText={setSearchText}
+                        containerStyle={{ marginBottom: 20 }}
+                    />
 
                     {/* List */}
                     {isLoading && !refreshing ? (

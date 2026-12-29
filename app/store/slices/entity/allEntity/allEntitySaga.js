@@ -15,9 +15,10 @@ import { getAllEntitiesApi, updateEntityApi, deleteEntityApi } from '../../../..
 /**
  * Get all entities saga
  */
-function* getAllEntitiesSaga() {
+function* getAllEntitiesSaga(action) {
   try {
-    const response = yield call(getAllEntitiesApi);
+    const response = yield call(getAllEntitiesApi, action?.payload);
+    console.log('[ENTITY API RESPONSE]', JSON.stringify(response?.data, null, 2));
     
     if (response.data) {
       let entities = [];

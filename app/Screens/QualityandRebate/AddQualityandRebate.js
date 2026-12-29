@@ -6,6 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useNavigation } from '@react-navigation/native';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
+import HeaderActionPill from '../../components/HeaderActionPill';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import Feather from 'react-native-vector-icons/Feather';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -63,9 +64,9 @@ const AddQualityandRebate = () => {
     const [showPartyDropdown, setShowPartyDropdown] = useState(false);
     const [showCommodityDropdown, setShowCommodityDropdown] = useState(false);
 
-    // Fetch parties on mount
+    // Fetch active Trader parties on mount
     useEffect(() => {
-        dispatch(getAllPartiesRequest('active'));
+        dispatch(getAllPartiesRequest({ status: 'active', register_type: 'Trader' }));
     }, [dispatch]);
 
     // Handle add success
@@ -230,7 +231,18 @@ const AddQualityandRebate = () => {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: COLORS.backgroundColor }}>
-            <Header titleLeft leftIcon={'back'} title={'Quality and Rebate'} />
+            <Header
+                titleLeft
+                leftIcon={'back'}
+                title={'Quality and Rebate'}
+                rightActions={
+                    <HeaderActionPill
+                        label="All Schedules"
+                        icon="percent"
+                        navigateTo="AllQualityandRebate"
+                    />
+                }
+            />
             <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
                 <View style={GlobalStyleSheet.container}>
                     <View style={GlobalStyleSheet.card}>

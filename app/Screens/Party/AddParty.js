@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
+import HeaderActionPill from '../../components/HeaderActionPill';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import Feather from 'react-native-vector-icons/Feather';
 import LinearGradient from 'react-native-linear-gradient';
@@ -13,6 +14,8 @@ import { updatePartyRequest, resetUpdateParty } from '../../store/slices/party/a
 import CustomInput from '../../components/Input/CustomInput';
 import { showAlert } from '../../store/slices/alert/alertSlice';
 import IOSIndicator from '../../components/iOSIndicator';
+import SearchBar from '../../components/SearchBar';
+import EmptyState from '../../components/EmptyState';
 
 const LabelWithIcon = ({ icon, label }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
@@ -218,11 +221,13 @@ const AddParty = ({ navigation, route }) => {
 
         if (searchResults.length === 0 && searchText.length > 0) {
             return (
-                <View style={{ marginTop: 20, alignItems: 'center' }}>
-                    <Feather name="search" size={40} color={COLORS.borderColor} />
-                    <Text style={{ ...FONTS.h6, color: COLORS.text, marginTop: 10 }}>No parties found</Text>
-                    <Text style={{ ...FONTS.font, color: COLORS.textLight }}>Try searching with a different keyword</Text>
-                </View>
+                <EmptyState
+                    icon="search"
+                    title="No Parties Found"
+                    subtitle="We couldn't find any entity matching this PAN number. Tap the icon to clear & search again."
+                    onIconPress={() => setSearchText('')}
+                    containerStyle={{ marginTop: 18 }}
+                />
             );
         }
 
@@ -319,67 +324,85 @@ const AddParty = ({ navigation, route }) => {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: '#FAFAFA' }}>
-            <Header titleLeft leftIcon={'back'} title={'Add New Party'} />
+            <Header
+                titleLeft
+                leftIcon={'back'}
+                title={'Add New Party'}
+                rightActions={
+                    <HeaderActionPill
+                        label="All Parties"
+                        icon="users"
+                        navigateTo="AllParty"
+                    />
+                }
+            />
 
             <View style={{ flex: 1 }}>
                 {/* Search Header */}
                 <View style={{
                     paddingHorizontal: 20,
-                    paddingTop: 20,
+                    paddingTop: 18,
+                    paddingBottom: 8,
                     backgroundColor: '#FAFAFA',
-                    zIndex: 10
+                    zIndex: 10,
                 }}>
+                    {/* Clean Borderless Info Text */}
+                    <View style={{
+                        flexDirection: 'row',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                        marginBottom: 12,
+                        paddingHorizontal: 2,
+                    }}>
+                        <Feather name="info" size={15} color={COLORS.label} style={{ marginTop: 2 }} />
+                        <View style={{ flex: 1 }}>
+                            <Text style={{ ...FONTS.fontSm, color: COLORS.title, fontWeight: '600', marginBottom: 2 }}>
+                                Search Entity by PAN
+                            </Text>
+                            <Text style={{ ...FONTS.fontXs, color: COLORS.text, lineHeight: 17 }}>
+                                Enter the complete 10-character PAN number of the entity or firm you want to add.
+                            </Text>
+                        </View>
+                    </View>
+
                     <View style={{
                         flexDirection: 'row',
                         alignItems: 'center',
-                        gap: 10
+                        gap: 10,
                     }}>
-                        <View style={{
-                            flex: 1,
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            backgroundColor: COLORS.white,
-                            borderRadius: SIZES.radius,
-                            borderWidth: 1,
-                            borderColor: COLORS.borderColor,
-                            paddingHorizontal: 15,
-                            height: 50,
-                            ...GlobalStyleSheet.shadow
-                        }}>
-                            <Feather name="search" size={20} color={COLORS.textLight} />
-                            <TextInput
-                                style={{ ...FONTS.font, color: COLORS.title, flex: 1, marginLeft: 10, height: '100%' }}
-                                placeholder="Search by Name, PAN or GST..."
-                                placeholderTextColor={COLORS.textLight}
-                                value={searchText}
-                                onChangeText={setSearchText}
-                                onSubmitEditing={triggerSearch}
-                            />
-                            {searchText.length > 0 && (
-                                <TouchableOpacity onPress={() => setSearchText('')}>
-                                    <Feather name="x" size={18} color={COLORS.textLight} />
-                                </TouchableOpacity>
-                            )}
-                        </View>
-                        <TouchableOpacity
+                        <SearchBar
+                            containerStyle={{ flex: 1 }}
+                            placeholder="Enter complete PAN Number (e.g. ABCDE1234F)..."
+                            value={searchText}
+                            onChangeText={setSearchText}
+                            onSubmitEditing={triggerSearch}
+                            autoCapitalize="characters"
+                            autoCorrect={false}
+                        />
+                        {/* <TouchableOpacity
+                            activeOpacity={0.82}
                             onPress={triggerSearch}
+                            accessibilityLabel="Search by PAN"
                             style={{
-                                height: 50,
-                                width: 50,
+                                height: 46,
+                                width: 46,
                                 backgroundColor: COLORS.primary,
-                                borderRadius: SIZES.radius,
+                                borderRadius: 23,
                                 justifyContent: 'center',
                                 alignItems: 'center',
-                                ...GlobalStyleSheet.shadow
                             }}
                         >
-                            <Feather name="search" size={24} color={COLORS.white} />
-                        </TouchableOpacity>
+                            <Feather name="search" size={18} color={COLORS.white} />
+                        </TouchableOpacity> */}
                     </View>
                 </View>
 
                 {/* Scrollable Results */}
-                <ScrollView contentContainerStyle={{ padding: 20 }}>
+                <ScrollView
+                    contentContainerStyle={{ padding: 20 }}
+                    keyboardShouldPersistTaps="handled"
+                    keyboardDismissMode="on-drag"
+                >
                     {renderSearchResults()}
                 </ScrollView>
             </View>

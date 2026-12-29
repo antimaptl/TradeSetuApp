@@ -18,6 +18,7 @@ import {
 import { fetchContractLoadingsRequest } from '../../store/slices/LoadingAndUnloading/loadingSlice';
 import CustomAlert from '../../components/Modal/CustomAlert';
 import { getContractMyRoleRequest, resetContractDetails } from '../../store/slices/contract/contractDetails/contractDetailsSlice';
+import { parseContractRolePermissions } from '../../services/contract/contractPermissions';
 
 
 const getDocumentPath = (record, key) => {
@@ -124,16 +125,18 @@ const PreUnloadingDetails = ({ navigation }) => {
     useEffect(() => {
         if (pendingRecord && !myRoleLoading) {
             if (myRole) {
-                if (myRole.permissions?.can_create_unloading) {
+                const roleInfo = parseContractRolePermissions(myRole);
+                if (roleInfo.canCreateUnloading) {
                     dispatch(setSelectedLoadingRecord(pendingRecord));
                     setTruckNumber(pendingRecord.truck_no);
                     setShowSuggestions(false);
                 } else {
                     setModalSuccess(false);
-                    setModalMessage(myRole.message || "Your company does not have access to perform this action on this contract");
+                    setModalMessage("Only Buyer can perform pre-unloading operations!");
                     setModalVisible(true);
                 }
                 setPendingRecord(null);
+                dispatch(resetContractDetails());
             } else if (myRoleError) {
                 setModalSuccess(false);
                 setModalMessage(myRoleError || "Failed to verify contract permissions");
@@ -141,7 +144,7 @@ const PreUnloadingDetails = ({ navigation }) => {
                 setPendingRecord(null);
             }
         }
-    }, [myRole, myRoleLoading, myRoleError, pendingRecord]);
+    }, [myRole, myRoleLoading, myRoleError, pendingRecord, dispatch]);
 
 
     useEffect(() => {

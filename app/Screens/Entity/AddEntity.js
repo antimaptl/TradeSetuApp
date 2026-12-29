@@ -3,6 +3,7 @@ import { ScrollView, Text, View, TouchableOpacity, Modal, FlatList, TouchableWit
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
+import HeaderActionPill from '../../components/HeaderActionPill';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import CustomInput from '../../components/Input/CustomInput';
 import CustomButton from '../../components/CustomButton';
@@ -215,6 +216,13 @@ const AddEntity = (props) => {
                 titleLeft
                 leftIcon={'back'}
                 title={'Add Entity'}
+                rightActions={
+                    <HeaderActionPill
+                        label="All Entities"
+                        icon="briefcase"
+                        navigateTo="AllEntity"
+                    />
+                }
             />
             <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
                 <View style={GlobalStyleSheet.container}>

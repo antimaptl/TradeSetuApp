@@ -15,6 +15,7 @@ import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import Feather from "react-native-vector-icons/Feather";
 import { fetchAllUnloadingsRequest } from '../../store/slices/LoadingAndUnloading/Unloading/unloadingSlice';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import SearchBar from '../../components/SearchBar';
 
 const AllUnloading = ({ navigation }) => {
     const dispatch = useDispatch();
@@ -320,31 +321,12 @@ const AllUnloading = ({ navigation }) => {
 
             {/* Search Header */}
             <View style={{ paddingHorizontal: 15, marginTop: 15, marginBottom: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <View style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    backgroundColor: COLORS.white,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: COLORS.borderColor,
-                    paddingHorizontal: 15,
-                    height: 48,
-                    flex: 1,
-                }}>
-                    <Feather name="search" size={20} color={'rgba(0,0,0,0.4)'} />
-                    <TextInput
-                        style={{ ...FONTS.font, color: COLORS.title, flex: 1, marginLeft: 10, height: '100%' }}
-                        placeholder="Search by contract, truck, driver..."
-                        placeholderTextColor={'rgba(0,0,0,0.4)'}
-                        value={searchQuery}
-                        onChangeText={setSearchQuery}
-                    />
-                    {searchQuery.length > 0 && (
-                        <TouchableOpacity onPress={() => setSearchQuery('')}>
-                            <Feather name="x" size={18} color={'rgba(0,0,0,0.4)'} />
-                        </TouchableOpacity>
-                    )}
-                </View>
+                <SearchBar
+                    placeholder="Search by contract, truck, driver..."
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    containerStyle={{ flex: 1 }}
+                />
             </View>
 
             {/* Record Count Badge */}

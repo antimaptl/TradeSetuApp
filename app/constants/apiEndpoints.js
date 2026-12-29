@@ -3,11 +3,16 @@
  * Central configuration for all API endpoints
  */
 
-// Base URLs
+// Base URLs loaded from active .env (.env.local / .env.uat / .env.production)
+const API_BASE_URL = (process.env.API_BASE_URL || 'https://api.tradesetu.com/api').replace(/\/+$/, '');
+const TRANSPORT_BASE_URL = (process.env.TRANSPORT_BASE_URL || 'https://api.transport.tradesetu.com/api').replace(/\/+$/, '');
+
 export const API_CONFIG = {
-  //DEV_BASE_URL: 'http://localhost:5000/api',
-  DEV_BASE_URL: 'https://api.tradesetu.com/api',
-  PROD_BASE_URL: 'https://api.tradesetu.com/api',
+  APP_ENV: process.env.APP_ENV || 'production',
+  BASE_URL: API_BASE_URL,
+  DEV_BASE_URL: API_BASE_URL,
+  PROD_BASE_URL: API_BASE_URL,
+  TRANSPORT_BASE_URL,
   TIMEOUT: 30000,
 };
 
@@ -132,6 +137,7 @@ export const QUALITY_REBATE_ENDPOINTS = {
   GET_VARIETIES: '/usercommodity/subcategories/:subcategory_id/varieties',
   POST_QUALITY_REBATE_SCHEDULE: '/quality-rebate-schedule',
   GET_ALL_QUALITY_REBATE_SCHEDULES: '/quality-rebate-schedule',
+  FILTER_QUALITY_REBATE_SCHEDULES: '/quality-rebate-schedule/filter',
   PUT_QUALITY_REBATE_SCHEDULE: '/quality-rebate-schedule/:id',
   DELETE_QUALITY_REBATE_SCHEDULE: '/quality-rebate-schedule/:id',
 };
@@ -194,7 +200,7 @@ export const CONTRACT_UNLOADING_ENDPOINTS = {
 
 // Transporter Endpoints
 export const TRANSPORTER_ENDPOINTS = {
-  SEARCH: 'https://api.transport.tradesetu.com/api/company/search-advanced',
+  SEARCH: `${TRANSPORT_BASE_URL}/company/search-advanced`,
   CREATE: '/transporter/create',
   ALL: '/transporter',
 };

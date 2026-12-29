@@ -7,8 +7,11 @@ import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import CustomInput from '../../components/Input/CustomInput';
 import CustomAlert from '../../components/Modal/CustomAlert';
+import LocationPickerModal from '../../components/Modal/LocationPickerModal';
+import RouteLocationFields from '../../components/Contract/RouteLocationFields';
 import AdvanceFilter from '../../components/Filter/AdvanceFilter';
 import FilterTabs from '../../components/Filter/FilterTabs';
+import SearchBar from '../../components/SearchBar';
 import Feather from "react-native-vector-icons/Feather";
 import FeatherIcon from "react-native-vector-icons/Feather";
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -35,6 +38,9 @@ import {
     resetAllRepresentatives
 } from '../../store/slices/contract/createNewContract/createNewContractSlice';
 import axiosInstance from '../../services/api/axiosInstance';
+import { getAllPartiesApi } from '../../services/api/party/allParty';
+import { filterQualityRebateSchedulesApi } from '../../services/api/QualityandRebate/allQualityandRebate';
+import { fetchContractRoleAndPermissions, fetchContractLoadingsSummary } from '../../services/contract/contractPermissions';
 
 const TO_MT = {
   mt: 1, "metric tonne": 1, "metric ton": 1, tonne: 1, t: 1,
@@ -56,7 +62,9 @@ const toMT = (qty, unit) => {
 
 const LabelWithIcon = ({ icon, label }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-        <View style={{ marginRight: 8 }}>{icon}</View>
+        <View style={{ marginRight: 8 }}>
+            {React.isValidElement(icon) ? React.cloneElement(icon, { color: COLORS.text }) : icon}
+        </View>
         <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600' }}>{label}</Text>
     </View>
 );
@@ -70,7 +78,7 @@ const AmendContract = () => {
     // Selectors
     const { contracts, isLoading: isContractsLoading } = useSelector(state => state.allContract);
     const { parties } = useSelector(state => state.allParty);
-    const { categories, subcategories, varieties } = useSelector(state => state.addQualityandRebate);
+    const { categories, subcategories, varieties, isLoadingCategories } = useSelector(state => state.addQualityandRebate);
     const { entities } = useSelector(state => state.allEntity);
     const { schedules } = useSelector(state => state.allQualityandRebate);
     const { sellerRepresentatives, buyerRepresentatives, sellerBrokerRepresentatives, buyerBrokerRepresentatives } = useSelector(state => state.createNewContract);
@@ -105,13 +113,174 @@ const AmendContract = () => {
     const [amendModalVisible, setAmendModalVisible] = useState(false);
     const [selectedContract, setSelectedContract] = useState(null);
     const [hasLoading, setHasLoading] = useState(false);
+    const [totalLoadings, setTotalLoadings] = useState(0);
     const [checkLoading, setCheckLoading] = useState(false);
     const [modalTab, setModalTab] = useState('contract'); // 'contract', 'parties', 'delivery', 'commodity'
 
     // Form fields in Amend Modal
     const [form, setForm] = useState({});
+    const [originSuggestions, setOriginSuggestions] = useState([]);
+    const [destinationSuggestions, setDestinationSuggestions] = useState([]);
+    const [mapPickerField, setMapPickerField] = useState(null); // 'origin' | 'destination' | null
+
+    const handleConfirmMapLocation = useCallback((location) => {
+        if (mapPickerField === 'origin') {
+            setForm(prev => ({
+                ...prev,
+                origin: location.address,
+                origin_latitude: location.latitude,
+                origin_longitude: location.longitude,
+            }));
+            setOriginSuggestions([]);
+        } else if (mapPickerField === 'destination') {
+            setForm(prev => ({
+                ...prev,
+                destination: location.address,
+                destination_latitude: location.latitude,
+                destination_longitude: location.longitude,
+            }));
+            setDestinationSuggestions([]);
+        }
+        setMapPickerField(null);
+    }, [mapPickerField]);
     const [existingCommodities, setExistingCommodities] = useState([]);
     const [newCommodities, setNewCommodities] = useState([]);
+    const [brokerParties, setBrokerParties] = useState([]);
+    const [isLoadingBrokerParties, setIsLoadingBrokerParties] = useState(false);
+    const [filteredSchedules, setFilteredSchedules] = useState([]);
+    const [isLoadingFilteredSchedules, setIsLoadingFilteredSchedules] = useState(false);
+    const brokerRequestIdRef = useRef(0);
+    const scheduleRequestIdRef = useRef(0);
+
+    const resolveSellerCompanyId = useCallback((contractOverride) => {
+        const activeContract = contractOverride || selectedContract;
+        const directCompanyId =
+            activeContract?.seller_company_id ??
+            activeContract?.seller?.company_id ??
+            activeContract?.sellerEntity?.company_id ??
+            activeContract?.seller_entity?.company_id ??
+            null;
+        if (directCompanyId) return directCompanyId;
+
+        const sellerEntityId = activeContract?.seller_id || activeContract?.seller_entity_id;
+        if (sellerEntityId) {
+            const partyObj = (parties || []).find(p => String(p.entity_id) === String(sellerEntityId));
+            const entityObj = (entities || []).find(e => String(e.id) === String(sellerEntityId));
+            const resolved =
+                partyObj?.entity?.company_id ??
+                partyObj?.company_id ??
+                partyObj?.party_company_id ??
+                entityObj?.company_id ??
+                null;
+            if (resolved) return resolved;
+        }
+
+        return companyId || null;
+    }, [selectedContract, parties, entities, companyId]);
+
+    const fetchBrokerParties = useCallback(async () => {
+        const requestId = ++brokerRequestIdRef.current;
+        setIsLoadingBrokerParties(true);
+        try {
+            const response = await getAllPartiesApi({ status: 'active', register_type: 'Broker' });
+            if (requestId !== brokerRequestIdRef.current) return;
+            const data = response?.data;
+            let list = [];
+            if (data) {
+                if (data.data && Array.isArray(data.data.parties)) list = data.data.parties;
+                else if (Array.isArray(data.parties)) list = data.parties;
+                else if (Array.isArray(data.data)) list = data.data;
+                else if (Array.isArray(data)) list = data;
+            }
+            setBrokerParties(list);
+        } catch (error) {
+            if (requestId !== brokerRequestIdRef.current) return;
+            console.error('Error fetching broker parties in AmendContract:', error?.response?.data || error?.message);
+            setBrokerParties([]);
+        } finally {
+            if (requestId === brokerRequestIdRef.current) {
+                setIsLoadingBrokerParties(false);
+            }
+        }
+    }, []);
+
+    const fetchFilteredSchedulesForRow = useCallback(async (commodityId, contractOverride) => {
+        const sellerCompanyId = resolveSellerCompanyId(contractOverride);
+        if (!sellerCompanyId || !commodityId) {
+            setFilteredSchedules([]);
+            return;
+        }
+        const requestId = ++scheduleRequestIdRef.current;
+        setIsLoadingFilteredSchedules(true);
+        try {
+            const response = await filterQualityRebateSchedulesApi({
+                company_id: sellerCompanyId,
+                commodity_id: commodityId,
+            });
+            if (requestId !== scheduleRequestIdRef.current) return;
+            const data = response?.data;
+            let list = [];
+            if (data) {
+                if (data.data && Array.isArray(data.data.schedules)) list = data.data.schedules;
+                else if (Array.isArray(data.schedules)) list = data.schedules;
+                else if (Array.isArray(data.data)) list = data.data;
+                else if (Array.isArray(data)) list = data;
+            }
+            setFilteredSchedules(list);
+        } catch (error) {
+            if (requestId !== scheduleRequestIdRef.current) return;
+            console.error('Error fetching filtered schedules in AmendContract:', error?.response?.data || error?.message);
+            setFilteredSchedules([]);
+        } finally {
+            if (requestId === scheduleRequestIdRef.current) {
+                setIsLoadingFilteredSchedules(false);
+            }
+        }
+    }, [resolveSellerCompanyId]);
+
+    const getBrokerDisplayName = (brokerId) => {
+        if (!brokerId) return '';
+        const brokerMatch = brokerParties.find(p => String(p.entity_id) === String(brokerId));
+        if (brokerMatch?.party_name) return brokerMatch.party_name;
+        const partyMatch = (parties || []).find(p => String(p.entity_id) === String(brokerId));
+        if (partyMatch?.party_name) return partyMatch.party_name;
+        const entityMatch = (entities || []).find(e => String(e.id) === String(brokerId));
+        return entityMatch?.entity_name || '';
+    };
+
+    const fetchOriginSuggestions = async (query) => {
+        setForm(prev => ({ ...prev, origin: query }));
+        if (query.length < 3) {
+            setOriginSuggestions([]);
+            return;
+        }
+        try {
+            const response = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`, {
+                headers: { 'User-Agent': 'TradeSetuApp/1.0' }
+            });
+            const data = await response.json();
+            setOriginSuggestions(Array.isArray(data) ? data : []);
+        } catch (error) {
+            console.error('Error fetching origin suggestions:', error);
+        }
+    };
+
+    const fetchDestinationSuggestions = async (query) => {
+        setForm(prev => ({ ...prev, destination: query }));
+        if (query.length < 3) {
+            setDestinationSuggestions([]);
+            return;
+        }
+        try {
+            const response = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`, {
+                headers: { 'User-Agent': 'TradeSetuApp/1.0' }
+            });
+            const data = await response.json();
+            setDestinationSuggestions(Array.isArray(data) ? data : []);
+        } catch (error) {
+            console.error('Error fetching destination suggestions:', error);
+        }
+    };
 
     const slideAnim = useRef(new Animated.Value(width)).current;
     
@@ -184,9 +353,11 @@ const AmendContract = () => {
         if (activeDropdown === 'buyerFilter') return [{ title: 'All / Clear' }, ...options.buyers];
         if (activeDropdown === 'commodityFilter') return [{ title: 'All / Clear' }, ...options.commodities];
 
-        // Entity / Base Fields
+        // Entity / Base Fields (only show the already-selected entity)
         if (activeDropdown === 'entity_id') {
-            return (entities || []).map(e => ({ title: e.entity_name, value: e.id }));
+            return (entities || [])
+                .filter(e => String(e.id) === String(form.entity_id))
+                .map(e => ({ title: e.entity_name, value: e.id }));
         }
         if (activeDropdown === 'broker_for') {
             return [
@@ -197,8 +368,7 @@ const AmendContract = () => {
         }
         if (activeDropdown === 'transportation_by') {
             return [
-                { title: 'Truck', value: 'truck' },
-                { title: 'Railway', value: 'railway' }
+                { title: 'Truck', value: 'truck' }
             ];
         }
         if (activeDropdown === 'incoterm') {
@@ -239,11 +409,8 @@ const AmendContract = () => {
         if (activeDropdown === 'buyer_representative_id') {
             return (buyerRepresentatives || []).map(r => ({ title: r.name || r.email, value: r.id }));
         }
-        if (activeDropdown === 'seller_broker_id') {
-            return (parties || []).filter(p => p.status === 'active').map(p => ({ title: p.party_name, value: p.entity_id }));
-        }
-        if (activeDropdown === 'buyer_broker_id') {
-            return (parties || []).filter(p => p.status === 'active').map(p => ({ title: p.party_name, value: p.entity_id }));
+        if (activeDropdown === 'seller_broker_id' || activeDropdown === 'buyer_broker_id') {
+            return brokerParties.map(p => ({ title: p.party_name, value: p.entity_id }));
         }
         if (activeDropdown === 'seller_broker_representative_id') {
             return (sellerBrokerRepresentatives || []).map(r => ({ title: r.name || r.email, value: r.id }));
@@ -282,7 +449,7 @@ const AmendContract = () => {
             ];
         }
         if (activeDropdown === 'newQualityRebateSchedule') {
-            return (schedules || []).map(s => ({ title: s.schedule_name || `Schedule ${s.id}`, value: s.id }));
+            return filteredSchedules.map(s => ({ title: s.schedule_name || s.name || `Schedule ${s.id}`, value: s.id }));
         }
         if (activeDropdown === 'newPriceUnit' || activeDropdown === 'newQuantityUnit') {
             return amendOptions.units.map(u => ({ title: u.title, value: u.title }));
@@ -374,6 +541,14 @@ const AmendContract = () => {
 
     // Generic Dropdown trigger
     const openDropdown = (type) => {
+        if (type === 'seller_broker_id' || type === 'buyer_broker_id') {
+            fetchBrokerParties();
+        } else if (type === 'newCommodity') {
+            const sellerCompanyId = resolveSellerCompanyId();
+            if (sellerCompanyId) {
+                dispatch(getCategoriesRequest(sellerCompanyId));
+            }
+        }
         setActiveDropdown(type);
         setModalVisible(true);
     };
@@ -450,8 +625,9 @@ const AmendContract = () => {
 
         // New Commodity Row fields
         else if (activeDropdown === 'newCommodity') {
-            setNewCommodities(prev => prev.map(nc => nc._key === selectedNewCommodityKey ? { ...nc, commodity_id: rawVal, commodity_subcategory_id: "", commodity_variety_id: "" } : nc));
+            setNewCommodities(prev => prev.map(nc => nc._key === selectedNewCommodityKey ? { ...nc, commodity_id: rawVal, commodity_subcategory_id: "", commodity_variety_id: "", quality_rebate_schedule_id: "", quality_rebate_schedule_name: "" } : nc));
             dispatch(getSubcategoriesRequest(rawVal));
+            fetchFilteredSchedulesForRow(rawVal);
         }
         else if (activeDropdown === 'newSubcategory') {
             setNewCommodities(prev => prev.map(nc => nc._key === selectedNewCommodityKey ? { ...nc, commodity_subcategory_id: rawVal, commodity_variety_id: "" } : nc));
@@ -464,7 +640,7 @@ const AmendContract = () => {
             setNewCommodities(prev => prev.map(nc => nc._key === selectedNewCommodityKey ? { ...nc, specificationrebateschedule: rawVal } : nc));
         }
         else if (activeDropdown === 'newQualityRebateSchedule') {
-            setNewCommodities(prev => prev.map(nc => nc._key === selectedNewCommodityKey ? { ...nc, quality_rebate_schedule_id: rawVal } : nc));
+            setNewCommodities(prev => prev.map(nc => nc._key === selectedNewCommodityKey ? { ...nc, quality_rebate_schedule_id: rawVal, quality_rebate_schedule_name: item.title } : nc));
         }
         else if (activeDropdown === 'newPriceUnit') {
             setNewCommodities(prev => prev.map(nc => nc._key === selectedNewCommodityKey ? { ...nc, price_unit: rawVal } : nc));
@@ -534,6 +710,12 @@ const AmendContract = () => {
         ));
     };
 
+    const updateExistingTolerance = (id, val) => {
+        setExistingCommodities(prev => prev.map(ec =>
+            ec.id === id ? { ...ec, _newTolerance: val } : ec
+        ));
+    };
+
     const clampExistingQty = (id) => {
         setExistingCommodities(prev => prev.map(ec => {
             if (ec.id !== id) return ec;
@@ -571,8 +753,29 @@ const AmendContract = () => {
     // --- Amend Modal Loading ---
 
     const handleOpenAmendModal = async (contract) => {
-        setSelectedContract(contract);
+        if (!contract?.id) return;
         setCheckLoading(true);
+
+        // 1. Role permission check (only broker with can_amend permission)
+        try {
+            const roleInfo = await fetchContractRoleAndPermissions(contract.id);
+            if (!roleInfo.canAmend) {
+                showAlert(
+                    "Permission Denied",
+                    `${roleInfo.roleLabel} does not have permission to amend this contract. Only a Broker with amend permission can amend.`,
+                    "warning"
+                );
+                setCheckLoading(false);
+                return;
+            }
+        } catch (err) {
+            console.error("Role check error:", err);
+            showAlert("Error", err?.response?.data?.message || "Failed to verify your role for this contract.", "error");
+            setCheckLoading(false);
+            return;
+        }
+
+        setSelectedContract(contract);
 
         // Pre-fill form
         setForm({
@@ -610,6 +813,14 @@ const AmendContract = () => {
         if (contract.seller_broker_id) dispatch(getSellerBrokerRepresentativesRequest({ entityId: contract.seller_broker_id }));
         if (contract.buyer_broker_id) dispatch(getBuyerBrokerRepresentativesRequest({ entityId: contract.buyer_broker_id }));
 
+        // Fetch filtered broker parties & seller-scoped commodity categories (same APIs as CreateNewContract)
+        fetchBrokerParties();
+        const sellerCompanyId = resolveSellerCompanyId(contract);
+        if (sellerCompanyId) {
+            dispatch(getCategoriesRequest(sellerCompanyId));
+        }
+        setFilteredSchedules([]);
+
         // Commodities prefill
         const cmds = contract.commodityDetails || contract.commodity_details || [];
         setExistingCommodities(cmds.map(cd => ({
@@ -622,22 +833,20 @@ const AmendContract = () => {
             quantity_unit:            cd.quantity_unit || "",
             price:                    cd.price || "",
             price_unit:               cd.price_unit || "",
-            quantity_tolerance:       cd.quantity_tolerance || "",
+            quantity_tolerance:       cd.quantity_tolerance !== null && cd.quantity_tolerance !== undefined ? String(cd.quantity_tolerance) : "",
             _loadedQty:               parseFloat(cd.loaded_quantity || cd.loaded_qty || 0),
             _action:                  "keep",
             _newQty:                  String(cd.quantity || ""),
             _newPrice:                String(cd.price || ""),
             _newPriceUnit:            cd.price_unit || "",
+            _newTolerance:            cd.quantity_tolerance !== null && cd.quantity_tolerance !== undefined ? String(cd.quantity_tolerance) : "",
         })));
         setNewCommodities([]);
 
         try {
-            // Load check
-            const loadingsRes = await axiosInstance.get(`/contract-loading/by-contract/${contract.id}`);
-            const checkData = loadingsRes.data || {};
-            const loadingsList = checkData.loadings || (Array.isArray(checkData) ? checkData : []);
-            const totLoadings = checkData.total_loadings !== undefined ? checkData.total_loadings : loadingsList.length;
-            const checkHasLoading = totLoadings > 0;
+            // 2. Load check
+            const { loadings: loadingsList, totalLoadings: count, hasLoading: checkHasLoading } = await fetchContractLoadingsSummary(contract.id);
+            setTotalLoadings(count);
             setHasLoading(checkHasLoading);
             if (checkHasLoading) {
                 setModalTab('delivery');
@@ -685,9 +894,16 @@ const AmendContract = () => {
         }).start(() => {
             setAmendModalVisible(false);
             setSelectedContract(null);
+            setOriginSuggestions([]);
+            setDestinationSuggestions([]);
+            setMapPickerField(null);
+            setFilteredSchedules([]);
             dispatch(resetAllRepresentatives());
+            if (companyId) {
+                dispatch(getCategoriesRequest(companyId));
+            }
         });
-    }, [slideAnim, dispatch]);
+    }, [slideAnim, dispatch, companyId]);
 
     const handleUpdateContract = () => {
         if (!selectedContract) return;
@@ -747,7 +963,10 @@ const AmendContract = () => {
             payment_term:         selectedContract.payment_term || "",
             others_terms:         selectedContract.others_terms || "",
         };
-        ["delivery_period_from", "delivery_period_to", "payment_term", "others_terms"].forEach(k => {
+        const allowedDeliveryFields = hasLoading
+            ? ["delivery_period_from", "delivery_period_to"]
+            : ["delivery_period_from", "delivery_period_to", "payment_term", "others_terms"];
+        allowedDeliveryFields.forEach(k => {
             const fv = form[k];
             if (fv !== undefined && String(fv) !== String(delivPayOrig[k])) {
                 contractChanges[k] = fv;
@@ -782,6 +1001,19 @@ const AmendContract = () => {
                 }
                 if (!isPriceLocked && newPriceUnit !== origPriceUnit) {
                     updatePayload.price_unit = newPriceUnit;
+                    hasAnyChange = true;
+                }
+                const origTolStr = ec.quantity_tolerance !== null && ec.quantity_tolerance !== undefined ? String(ec.quantity_tolerance) : "";
+                const newTolStr = String(ec._newTolerance ?? "").trim();
+                const origTol = parseFloat(origTolStr);
+                const newTol = parseFloat(newTolStr);
+                const tolChanged = newTolStr !== origTolStr && (
+                    (isNaN(origTol) && !isNaN(newTol)) ||
+                    (!isNaN(origTol) && isNaN(newTol)) ||
+                    (!isNaN(origTol) && !isNaN(newTol) && newTol !== origTol)
+                );
+                if (!isPriceLocked && tolChanged && !isNaN(newTol)) {
+                    updatePayload.quantity_tolerance = newTol;
                     hasAnyChange = true;
                 }
 
@@ -951,16 +1183,12 @@ const AmendContract = () => {
             <View style={{ backgroundColor: COLORS.white, padding: 15, borderBottomWidth: 1, borderBottomColor: COLORS.borderColorLight }}>
                 <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 12 }}>
                     {/* Search Input */}
-                    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, paddingHorizontal: 10, height: 42 }}>
-                        <FeatherIcon name="search" size={16} color="#9ca3af" style={{ marginRight: 8 }} />
-                        <TextInput
-                            style={{ flex: 1, ...FONTS.fontSm, color: '#374151', padding: 0 }}
-                            placeholder="Search by contract no., seller..."
-                            placeholderTextColor="#9ca3af"
-                            value={quickSearch}
-                            onChangeText={setQuickSearch}
-                        />
-                    </View>
+                    <SearchBar
+                        placeholder="Search by contract no., seller..."
+                        value={quickSearch}
+                        onChangeText={setQuickSearch}
+                        containerStyle={{ flex: 1 }}
+                    />
 
                     {/* Advanced Filter Button */}
                     <TouchableOpacity
@@ -1058,18 +1286,40 @@ const AmendContract = () => {
                                     <FeatherIcon name="x" size={24} color={COLORS.title} />
                                 </TouchableOpacity>
                             </View>
-                            <FlatList
-                                data={getDropdownData()}
-                                keyExtractor={(item, index) => index.toString()}
-                                renderItem={({ item }) => (
-                                    <TouchableOpacity
-                                        style={{ paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: COLORS.borderColor }}
-                                        onPress={() => handleSelectOption(item)}
-                                    >
-                                        <Text style={{ ...FONTS.font, color: COLORS.text }}>{item.title}</Text>
-                                    </TouchableOpacity>
-                                )}
-                            />
+                            {(activeDropdown === 'seller_broker_id' || activeDropdown === 'buyer_broker_id') && isLoadingBrokerParties ? (
+                                <View style={{ padding: 25, alignItems: 'center' }}>
+                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                    <Text style={{ ...FONTS.fontSm, color: COLORS.label, marginTop: 8 }}>Loading brokers...</Text>
+                                </View>
+                            ) : activeDropdown === 'newCommodity' && isLoadingCategories ? (
+                                <View style={{ padding: 25, alignItems: 'center' }}>
+                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                    <Text style={{ ...FONTS.fontSm, color: COLORS.label, marginTop: 8 }}>Loading commodities...</Text>
+                                </View>
+                            ) : activeDropdown === 'newQualityRebateSchedule' && isLoadingFilteredSchedules ? (
+                                <View style={{ padding: 25, alignItems: 'center' }}>
+                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                    <Text style={{ ...FONTS.fontSm, color: COLORS.label, marginTop: 8 }}>Loading schedules...</Text>
+                                </View>
+                            ) : (
+                                <FlatList
+                                    data={getDropdownData()}
+                                    keyExtractor={(item, index) => index.toString()}
+                                    renderItem={({ item }) => (
+                                        <TouchableOpacity
+                                            style={{ paddingVertical: 15, borderBottomWidth: 1, borderBottomColor: COLORS.borderColor }}
+                                            onPress={() => handleSelectOption(item)}
+                                        >
+                                            <Text style={{ ...FONTS.font, color: COLORS.text }}>{item.title}</Text>
+                                        </TouchableOpacity>
+                                    )}
+                                    ListEmptyComponent={
+                                        <Text style={{ ...FONTS.font, color: COLORS.label, textAlign: 'center', paddingVertical: 20 }}>
+                                            No options found
+                                        </Text>
+                                    }
+                                />
+                            )}
                         </View>
                     </View>
                 </TouchableWithoutFeedback>
@@ -1137,10 +1387,10 @@ const AmendContract = () => {
                                     <Feather name={hasLoading ? "truck" : "info"} size={18} color={hasLoading ? '#f1b44c' : '#0ab39c'} />
                                     <View style={{ flex: 1 }}>
                                         <Text style={{ ...FONTS.fontXs, fontWeight: '700', color: hasLoading ? '#92600a' : '#056b53' }}>
-                                            {hasLoading ? "Loading Exists" : "No Loadings Yet"}
+                                            {hasLoading ? `Loading Exists (${totalLoadings} loading${totalLoadings === 1 ? '' : 's'})` : "No Loadings Yet"}
                                         </Text>
                                         <Text style={{ ...FONTS.fontXs, color: COLORS.text, fontSize: 11, marginTop: 2, lineHeight: 14 }}>
-                                            {hasLoading ? "Only delivery, payment and commodity quantity edits are allowed." : "All contract fields are editable."}
+                                            {hasLoading ? "Only delivery period and commodity additions/quantity (>= loaded qty) are allowed." : "All contract fields except seller/buyer party are editable."}
                                         </Text>
                                     </View>
                                 </View>
@@ -1172,11 +1422,15 @@ const AmendContract = () => {
                                         <View style={{ gap: 10 }}>
                                             <View>
                                                 <LabelWithIcon icon={<Feather name="layers" size={14} color={COLORS.primary} />} label="Your Entity" />
-                                                <TouchableOpacity onPress={() => openDropdown('entity_id')}>
-                                                    <View pointerEvents="none">
-                                                        <CustomInput placeholder="Select..." value={entities.find(e => e.id === form.entity_id)?.entity_name || ''} icon={<Feather name="chevron-down" size={18} />} />
-                                                    </View>
-                                                </TouchableOpacity>
+                                                <View pointerEvents="none" style={{ opacity: 0.72 }}>
+                                                    <CustomInput
+                                                        placeholder="Select..."
+                                                        value={entities.find(e => String(e.id) === String(form.entity_id))?.entity_name || selectedContract?.entity_name || ''}
+                                                        editable={false}
+                                                        style={{ backgroundColor: COLORS.grayBackground }}
+                                                        icon={<Feather name="lock" size={15} color={COLORS.label} />}
+                                                    />
+                                                </View>
                                             </View>
 
                                             <View>
@@ -1192,7 +1446,7 @@ const AmendContract = () => {
                                                 <LabelWithIcon icon={<Feather name="truck" size={14} color={COLORS.warning} />} label="Transportation By" />
                                                 <TouchableOpacity onPress={() => openDropdown('transportation_by')}>
                                                     <View pointerEvents="none">
-                                                        <CustomInput placeholder="Select..." value={form.transportation_by === 'truck' ? 'Truck' : form.transportation_by === 'railway' ? 'Railway' : ''} icon={<Feather name="chevron-down" size={18} />} />
+                                                        <CustomInput placeholder="Select..." value={form.transportation_by === 'truck' ? 'Truck' : ''} icon={<Feather name="chevron-down" size={18} />} />
                                                     </View>
                                                 </TouchableOpacity>
                                             </View>
@@ -1206,15 +1460,46 @@ const AmendContract = () => {
                                                 </TouchableOpacity>
                                             </View>
 
-                                            <View>
-                                                <LabelWithIcon icon={<Feather name="map-pin" size={14} color={COLORS.primary} />} label="Origin" />
-                                                <CustomInput placeholder="Enter Origin" value={form.origin || ''} onChangeText={(val) => setF('origin', val)} />
-                                            </View>
-
-                                            <View>
-                                                <LabelWithIcon icon={<Feather name="map-pin" size={14} color={COLORS.info} />} label="Destination" />
-                                                <CustomInput placeholder="Enter Destination" value={form.destination || ''} onChangeText={(val) => setF('destination', val)} />
-                                            </View>
+                                            <RouteLocationFields
+                                                originLabel="Origin"
+                                                originPlaceholder="Enter Origin"
+                                                originValue={form.origin || ''}
+                                                hasOriginPin={Boolean(form.origin_latitude && form.origin_longitude)}
+                                                originSuggestions={originSuggestions}
+                                                onChangeOrigin={fetchOriginSuggestions}
+                                                onSelectOriginSuggestion={(item) => {
+                                                    setForm(prev => ({
+                                                        ...prev,
+                                                        origin: item.display_name,
+                                                        origin_latitude: item.lat,
+                                                        origin_longitude: item.lon,
+                                                    }));
+                                                    setOriginSuggestions([]);
+                                                }}
+                                                onOpenOriginMap={() => {
+                                                    setOriginSuggestions([]);
+                                                    setMapPickerField('origin');
+                                                }}
+                                                destinationLabel="Destination"
+                                                destinationPlaceholder="Enter Destination"
+                                                destinationValue={form.destination || ''}
+                                                hasDestinationPin={Boolean(form.destination_latitude && form.destination_longitude)}
+                                                destinationSuggestions={destinationSuggestions}
+                                                onChangeDestination={fetchDestinationSuggestions}
+                                                onSelectDestinationSuggestion={(item) => {
+                                                    setForm(prev => ({
+                                                        ...prev,
+                                                        destination: item.display_name,
+                                                        destination_latitude: item.lat,
+                                                        destination_longitude: item.lon,
+                                                    }));
+                                                    setDestinationSuggestions([]);
+                                                }}
+                                                onOpenDestinationMap={() => {
+                                                    setDestinationSuggestions([]);
+                                                    setMapPickerField('destination');
+                                                }}
+                                            />
 
                                             <View>
                                                 <LabelWithIcon icon={<Feather name="navigation" size={14} color={COLORS.warning} />} label="Delivery Basis" />
@@ -1256,7 +1541,7 @@ const AmendContract = () => {
                                                     <Text style={{ ...FONTS.fontXs, color: COLORS.label, marginBottom: 5 }}>Seller Broker</Text>
                                                     <TouchableOpacity onPress={() => openDropdown('seller_broker_id')}>
                                                         <View pointerEvents="none">
-                                                            <CustomInput placeholder="Select..." value={parties.find(p => p.entity_id === form.seller_broker_id)?.party_name || ''} icon={<Feather name="chevron-down" size={18} />} />
+                                                            <CustomInput placeholder="Select..." value={getBrokerDisplayName(form.seller_broker_id)} icon={<Feather name="chevron-down" size={18} />} />
                                                         </View>
                                                     </TouchableOpacity>
                                                 </View>
@@ -1304,7 +1589,7 @@ const AmendContract = () => {
                                                     <Text style={{ ...FONTS.fontXs, color: COLORS.label, marginBottom: 5 }}>Buyer Broker</Text>
                                                     <TouchableOpacity onPress={() => openDropdown('buyer_broker_id')}>
                                                         <View pointerEvents="none">
-                                                            <CustomInput placeholder="Select..." value={parties.find(p => p.entity_id === form.buyer_broker_id)?.party_name || ''} icon={<Feather name="chevron-down" size={18} />} />
+                                                            <CustomInput placeholder="Select..." value={getBrokerDisplayName(form.buyer_broker_id)} icon={<Feather name="chevron-down" size={18} />} />
                                                         </View>
                                                     </TouchableOpacity>
                                                 </View>
@@ -1358,103 +1643,174 @@ const AmendContract = () => {
                                                 </TouchableOpacity>
                                             </View>
 
-                                            <View>
-                                                <LabelWithIcon icon={<Feather name="credit-card" size={14} />} label="Payment Term" />
-                                                <TouchableOpacity onPress={() => openDropdown('payment_term')}>
-                                                    <View pointerEvents="none">
-                                                        <CustomInput placeholder="Select..." value={form.payment_term || ''} icon={<Feather name="chevron-down" size={18} />} />
+                                            {!hasLoading && (
+                                                <>
+                                                    <View>
+                                                        <LabelWithIcon icon={<Feather name="credit-card" size={14} />} label="Payment Term" />
+                                                        <TouchableOpacity onPress={() => openDropdown('payment_term')}>
+                                                            <View pointerEvents="none">
+                                                                <CustomInput placeholder="Select..." value={form.payment_term || ''} icon={<Feather name="chevron-down" size={18} />} />
+                                                            </View>
+                                                        </TouchableOpacity>
                                                     </View>
-                                                </TouchableOpacity>
-                                            </View>
 
-                                            <View>
-                                                <LabelWithIcon icon={<Feather name="edit-3" size={14} />} label="Other Terms" />
-                                                <TextInput
-                                                    style={[GlobalStyleSheet.formControl, { height: 80, textAlignVertical: 'top', paddingTop: 10 }]}
-                                                    placeholder="Enter details..."
-                                                    placeholderTextColor={COLORS.label}
-                                                    multiline={true}
-                                                    value={form.others_terms || ''}
-                                                    onChangeText={(val) => setF('others_terms', val)}
-                                                />
-                                            </View>
+                                                    <View>
+                                                        <LabelWithIcon icon={<Feather name="edit-3" size={14} />} label="Other Terms" />
+                                                        <TextInput
+                                                            style={[GlobalStyleSheet.formControl, { height: 80, textAlignVertical: 'top', paddingTop: 10 }]}
+                                                            placeholder="Enter details..."
+                                                            placeholderTextColor={COLORS.label}
+                                                            multiline={true}
+                                                            value={form.others_terms || ''}
+                                                            onChangeText={(val) => setF('others_terms', val)}
+                                                        />
+                                                    </View>
+                                                </>
+                                            )}
                                         </View>
                                     )}
 
                                     {/* 4. COMMODITIES TAB */}
                                     {modalTab === 'commodity' && (
                                         <View style={{ gap: 15 }}>
-                                            <Text style={{ ...FONTS.fontSm, color: COLORS.title, fontWeight: '700' }}>Existing Commodities</Text>
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                                <Feather name="box" size={14} color={COLORS.title} />
+                                                <Text style={{ ...FONTS.fontSm, color: COLORS.title, fontWeight: '700' }}>Existing Commodities</Text>
+                                            </View>
                                             {existingCommodities.map((ec) => {
                                                 const isRemoved = ec._action === 'remove';
                                                 const isPriceLocked = hasLoading && ec._loadedQty > 0;
-                                                return (
-                                                    <View key={ec.id} style={{ borderWidth: 1, borderColor: isRemoved ? COLORS.danger : '#e2e8f0', borderRadius: 10, padding: 12, opacity: isRemoved ? 0.6 : 1, gap: 10 }}>
-                                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                            <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.title }}>{ec.commodity_name}</Text>
-                                                            {ec._loadedQty > 0 ? (
-                                                                <View style={{ backgroundColor: '#eef2ff', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 }}>
-                                                                    <Text style={{ ...FONTS.fontXs, color: '#4f46e5', fontWeight: '700', fontSize: 10 }}>Loaded: {ec._loadedQty} {ec.quantity_unit}</Text>
-                                                                </View>
-                                                            ) : null}
-                                                        </View>
+                                                const qtyFormatted = ec.quantity !== '' && ec.quantity !== null && ec.quantity !== undefined && !isNaN(parseFloat(ec.quantity))
+                                                    ? parseFloat(ec.quantity).toFixed(2)
+                                                    : ec.quantity;
+                                                const priceFormatted = ec.price !== '' && ec.price !== null && ec.price !== undefined && !isNaN(parseFloat(ec.price))
+                                                    ? parseFloat(ec.price).toFixed(2)
+                                                    : ec.price;
+                                                const originalSummary = qtyFormatted
+                                                    ? `Original: ${qtyFormatted}${ec.quantity_unit ? ` ${ec.quantity_unit}` : ''}${priceFormatted ? ` @ ₹${priceFormatted}${ec.price_unit ? `/${ec.price_unit}` : ''}` : ''}`
+                                                    : '';
+                                                const subtitleText = [
+                                                    ec.commodity_subcategory_name,
+                                                    ec.commodity_variety_name,
+                                                    originalSummary,
+                                                ].filter(Boolean).join(' · ');
 
-                                                        <View style={{ flexDirection: 'row', gap: 10 }}>
-                                                            {ec.commodity_subcategory_name ? (
-                                                                <View style={{ backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
-                                                                    <Text style={{ ...FONTS.fontXs, color: '#475569', fontSize: 10 }}>Subcat: {ec.commodity_subcategory_name}</Text>
-                                                                </View>
-                                                            ) : null}
-                                                            {ec.commodity_variety_name ? (
-                                                                <View style={{ backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
-                                                                    <Text style={{ ...FONTS.fontXs, color: '#475569', fontSize: 10 }}>Variety: {ec.commodity_variety_name}</Text>
+                                                return (
+                                                    <View
+                                                        key={ec.id}
+                                                        style={[
+                                                            styles.existingCommodityCard,
+                                                            isRemoved && styles.existingCommodityCardRemoved,
+                                                        ]}
+                                                    >
+                                                        {/* Header: Name + Loaded badge + Subtitle */}
+                                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                                                            <View style={{ flex: 1 }}>
+                                                                <Text style={{ ...FONTS.font, fontSize: 15, fontWeight: '700', color: isRemoved ? COLORS.danger : COLORS.title, textDecorationLine: isRemoved ? 'line-through' : 'none' }}>
+                                                                    {ec.commodity_name}
+                                                                </Text>
+                                                                {subtitleText ? (
+                                                                    <Text style={{ ...FONTS.fontXs, color: COLORS.label, marginTop: 3, lineHeight: 16 }}>
+                                                                        {subtitleText}
+                                                                    </Text>
+                                                                ) : null}
+                                                            </View>
+                                                            {ec._loadedQty > 0 ? (
+                                                                <View style={{ backgroundColor: '#eef2ff', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 }}>
+                                                                    <Text style={{ ...FONTS.fontXs, color: '#4f46e5', fontWeight: '700', fontSize: 10 }}>
+                                                                        Loaded: {ec._loadedQty} {ec.quantity_unit}
+                                                                    </Text>
                                                                 </View>
                                                             ) : null}
                                                         </View>
 
                                                         {!isRemoved ? (
-                                                            <View style={{ gap: 8, marginTop: 5 }}>
-                                                                {/* Quantity */}
-                                                                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                                                                    <View style={{ flex: 2 }}>
-                                                                        <Text style={{ ...FONTS.fontXs, color: COLORS.label, marginBottom: 3 }}>Quantity</Text>
-                                                                        <CustomInput placeholder="Qty" value={ec._newQty} onChangeText={(val) => updateExistingQty(ec.id, val)} onBlur={() => clampExistingQty(ec.id)} keyboardType="numeric" />
+                                                            <View style={{ gap: 10, marginTop: 12 }}>
+                                                                {/* Row 1: New Qty + Unit */}
+                                                                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                                                                    <View style={{ flex: 1.5 }}>
+                                                                        <Text style={styles.existingFieldLabel}>NEW QTY:</Text>
+                                                                        <TextInput
+                                                                            style={styles.existingInput}
+                                                                            placeholder="Qty"
+                                                                            placeholderTextColor={COLORS.label}
+                                                                            value={String(ec._newQty ?? '')}
+                                                                            onChangeText={(val) => updateExistingQty(ec.id, val)}
+                                                                            onBlur={() => clampExistingQty(ec.id)}
+                                                                            keyboardType="numeric"
+                                                                        />
                                                                     </View>
-                                                                    <View style={{ flex: 1 }}>
-                                                                        <Text style={{ ...FONTS.fontXs, color: COLORS.label, marginBottom: 3 }}>Unit</Text>
-                                                                        <View style={{ height: 42, justifyContent: 'center', backgroundColor: '#f3f4f8', borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, paddingHorizontal: 10 }}>
-                                                                            <Text style={{ ...FONTS.font, color: '#6b7280' }}>{ec.quantity_unit}</Text>
-                                                                        </View>
+                                                                    <View style={styles.existingUnitReadonly}>
+                                                                        <Text style={{ ...FONTS.fontSm, color: COLORS.text }} numberOfLines={1}>
+                                                                            {ec.quantity_unit || '-'}
+                                                                        </Text>
                                                                     </View>
                                                                 </View>
 
-                                                                {/* Price */}
-                                                                <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                                                                    <View style={{ flex: 2 }}>
-                                                                        <Text style={{ ...FONTS.fontXs, color: COLORS.label, marginBottom: 3 }}>Price</Text>
-                                                                        <CustomInput placeholder="Price" value={ec._newPrice} onChangeText={(val) => updateExistingPrice(ec.id, val)} keyboardType="numeric" editable={!isPriceLocked} />
+                                                                {/* Row 2: New Price + Price Unit Dropdown */}
+                                                                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+                                                                    <View style={{ flex: 1.5 }}>
+                                                                        <Text style={styles.existingFieldLabel}>NEW PRICE:</Text>
+                                                                        <TextInput
+                                                                            style={[styles.existingInput, isPriceLocked && styles.existingInputDisabled]}
+                                                                            placeholder="Price"
+                                                                            placeholderTextColor={COLORS.label}
+                                                                            value={String(ec._newPrice ?? '')}
+                                                                            onChangeText={(val) => updateExistingPrice(ec.id, val)}
+                                                                            keyboardType="numeric"
+                                                                            editable={!isPriceLocked}
+                                                                        />
                                                                     </View>
-                                                                    <View style={{ flex: 1 }}>
-                                                                        <Text style={{ ...FONTS.fontXs, color: COLORS.label, marginBottom: 3 }}>Price Unit</Text>
+                                                                    <TouchableOpacity
+                                                                        disabled={isPriceLocked}
+                                                                        onPress={() => { setSelectedExistingId(ec.id); openDropdown('existingPriceUnit'); }}
+                                                                        style={[styles.existingUnitDropdown, isPriceLocked && styles.existingInputDisabled]}
+                                                                    >
+                                                                        <Text style={{ ...FONTS.fontSm, color: isPriceLocked ? COLORS.label : COLORS.title, flex: 1 }} numberOfLines={1}>
+                                                                            {ec._newPriceUnit || 'Select'}
+                                                                        </Text>
+                                                                        <Feather name="chevron-down" size={15} color={COLORS.label} />
+                                                                    </TouchableOpacity>
+                                                                </View>
+
+                                                                {/* Row 3: Tolerance % + Remove Button */}
+                                                                <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10 }}>
+                                                                    <View style={{ flex: 1.5 }}>
+                                                                        <Text style={styles.existingFieldLabel}>TOLERANCE %:</Text>
+                                                                        <TextInput
+                                                                            style={[styles.existingInput, isPriceLocked && styles.existingInputDisabled]}
+                                                                            placeholder="0"
+                                                                            placeholderTextColor={COLORS.label}
+                                                                            value={String(ec._newTolerance ?? '')}
+                                                                            onChangeText={(val) => updateExistingTolerance(ec.id, val)}
+                                                                            keyboardType="numeric"
+                                                                            editable={!isPriceLocked}
+                                                                        />
+                                                                    </View>
+                                                                    {!hasLoading ? (
                                                                         <TouchableOpacity
-                                                                            disabled={isPriceLocked}
-                                                                            onPress={() => { setSelectedExistingId(ec.id); openDropdown('existingPriceUnit'); }}
-                                                                            style={{ height: 42, justifyContent: 'center', backgroundColor: isPriceLocked ? '#f3f4f8' : COLORS.white, borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, paddingHorizontal: 10 }}
+                                                                            activeOpacity={0.75}
+                                                                            onPress={() => toggleRemove(ec.id)}
+                                                                            style={styles.removeCommodityBtn}
                                                                         >
-                                                                            <Text style={{ ...FONTS.font, color: isPriceLocked ? '#6b7280' : COLORS.title }}>{ec._newPriceUnit || 'Select'}</Text>
+                                                                            <Feather name="x" size={13} color={COLORS.danger} />
+                                                                            <Text style={{ ...FONTS.fontXs, fontWeight: '600', color: COLORS.danger }}>Remove</Text>
                                                                         </TouchableOpacity>
-                                                                    </View>
+                                                                    ) : (
+                                                                        <View style={{ flex: 1 }} />
+                                                                    )}
                                                                 </View>
                                                             </View>
-                                                        ) : null}
-
-                                                        {!hasLoading && (
-                                                            <TouchableOpacity onPress={() => toggleRemove(ec.id)} style={{ alignSelf: 'flex-end', marginTop: 5 }}>
-                                                                <Text style={{ ...FONTS.fontXs, fontWeight: '700', color: isRemoved ? COLORS.success : COLORS.danger }}>
-                                                                    {isRemoved ? "Undo Remove" : "Remove"}
-                                                                </Text>
+                                                        ) : !hasLoading ? (
+                                                            <TouchableOpacity
+                                                                activeOpacity={0.75}
+                                                                onPress={() => toggleRemove(ec.id)}
+                                                                style={[styles.undoRemoveCommodityBtn, { alignSelf: 'flex-end', marginTop: 10 }]}
+                                                            >
+                                                                <Feather name="rotate-ccw" size={13} color={COLORS.success} />
+                                                                <Text style={{ ...FONTS.fontXs, fontWeight: '600', color: COLORS.success }}>Undo Remove</Text>
                                                             </TouchableOpacity>
-                                                        )}
+                                                        ) : null}
                                                     </View>
                                                 );
                                             })}
@@ -1526,9 +1882,9 @@ const AmendContract = () => {
                                                         {nc.specificationrebateschedule === 'QualityAndRebateScheduleList' ? (
                                                             <View>
                                                                 <Text style={{ ...FONTS.fontXs, color: COLORS.label, marginBottom: 3 }}>Quality & Rebate Schedule</Text>
-                                                                <TouchableOpacity onPress={() => { setSelectedNewCommodityKey(nc._key); openDropdown('newQualityRebateSchedule'); }}>
+                                                                <TouchableOpacity onPress={() => { setSelectedNewCommodityKey(nc._key); fetchFilteredSchedulesForRow(nc.commodity_id); openDropdown('newQualityRebateSchedule'); }}>
                                                                     <View pointerEvents="none">
-                                                                        <CustomInput placeholder="Select schedule..." value={schedules.find(s => s.id === nc.quality_rebate_schedule_id)?.schedule_name || ''} icon={<Feather name="chevron-down" size={18} />} />
+                                                                        <CustomInput placeholder="Select schedule..." value={nc.quality_rebate_schedule_name || (filteredSchedules.find(s => String(s.id) === String(nc.quality_rebate_schedule_id)) || schedules.find(s => String(s.id) === String(nc.quality_rebate_schedule_id)))?.schedule_name || ''} icon={<Feather name="chevron-down" size={18} />} />
                                                                     </View>
                                                                 </TouchableOpacity>
                                                             </View>
@@ -1631,6 +1987,17 @@ const AmendContract = () => {
                 />
             )}
 
+            {/* Map Location Picker Modal */}
+            <LocationPickerModal
+                visible={mapPickerField !== null}
+                title={mapPickerField === 'destination' ? 'Select Destination Location' : 'Select Origin Location'}
+                initialAddress={mapPickerField === 'destination' ? (form.destination || '') : (form.origin || '')}
+                initialLatitude={mapPickerField === 'destination' ? form.destination_latitude : form.origin_latitude}
+                initialLongitude={mapPickerField === 'destination' ? form.destination_longitude : form.origin_longitude}
+                onClose={() => setMapPickerField(null)}
+                onConfirm={handleConfirmMapLocation}
+            />
+
             {/* Custom Premium Alert */}
             <CustomAlert
                 visible={alertVisible}
@@ -1672,7 +2039,119 @@ const styles = StyleSheet.create({
         paddingVertical: 15,
         borderBottomWidth: 1,
         borderBottomColor: COLORS.borderColor,
-    }
+    },
+    suggestionsContainer: {
+        backgroundColor: COLORS.white,
+        borderColor: COLORS.borderColor,
+        borderWidth: 1,
+        borderRadius: 10,
+        marginTop: 4,
+        marginBottom: 8,
+        elevation: 3,
+        shadowColor: COLORS.black,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+    },
+    suggestionItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 11,
+        paddingHorizontal: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.grayHeader,
+    },
+    suggestionText: {
+        ...FONTS.fontSm,
+        color: COLORS.title,
+        flex: 1,
+    },
+    existingCommodityCard: {
+        backgroundColor: COLORS.white,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderLeftWidth: 3.5,
+        borderLeftColor: '#0ab39c',
+        borderRadius: 10,
+        padding: 12,
+    },
+    existingCommodityCardRemoved: {
+        borderColor: '#fca5a5',
+        borderLeftColor: COLORS.danger,
+        backgroundColor: '#fffafa',
+        opacity: 0.72,
+    },
+    existingFieldLabel: {
+        ...FONTS.fontXs,
+        fontSize: 10.5,
+        fontWeight: '700',
+        color: COLORS.label,
+        letterSpacing: 0.3,
+        marginBottom: 4,
+    },
+    existingInput: {
+        height: 40,
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        borderRadius: 8,
+        paddingHorizontal: 10,
+        backgroundColor: COLORS.white,
+        ...FONTS.fontSm,
+        color: COLORS.title,
+        paddingVertical: 0,
+    },
+    existingInputDisabled: {
+        backgroundColor: '#f3f4f8',
+        color: COLORS.label,
+    },
+    existingUnitReadonly: {
+        flex: 1,
+        height: 40,
+        justifyContent: 'center',
+        paddingHorizontal: 8,
+        backgroundColor: '#f8fafc',
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 8,
+    },
+    existingUnitDropdown: {
+        flex: 1,
+        height: 40,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 10,
+        backgroundColor: COLORS.white,
+        borderWidth: 1,
+        borderColor: '#cbd5e1',
+        borderRadius: 8,
+        gap: 4,
+    },
+    removeCommodityBtn: {
+        flex: 1,
+        height: 40,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        borderWidth: 1,
+        borderColor: '#fca5a5',
+        backgroundColor: '#fff5f5',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+    },
+    undoRemoveCommodityBtn: {
+        height: 34,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 5,
+        borderWidth: 1,
+        borderColor: '#6ee7b7',
+        backgroundColor: '#ecfdf5',
+        borderRadius: 8,
+        paddingHorizontal: 12,
+    },
 });
 
 export default AmendContract;

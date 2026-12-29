@@ -9,6 +9,7 @@ import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import CustomInput from '../../components/Input/CustomInput';
 import AdvanceFilter from '../../components/Filter/AdvanceFilter';
+import SearchBar from '../../components/SearchBar';
 import CustomAlert from '../../components/Modal/CustomAlert';
 import ConfirmModal from '../../components/Modal/ConfirmModal';
 import UploadSourceModal from '../../components/Modal/UploadSourceModal';
@@ -564,37 +565,29 @@ const AmendAnInvoice = () => {
                 </View>
                 {/* Search Row */}
                 <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 15 }}>
-                    <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, paddingHorizontal: 10, height: 42 }}>
-                        <Feather name="search" size={16} color="#9ca3af" style={{ marginRight: 8 }} />
-                        <TextInput
-                            style={{ flex: 1, ...FONTS.fontSm, color: '#374151', padding: 0 }}
-                            placeholder="Search by contract no..."
-                            placeholderTextColor="#9ca3af"
-                            value={contractNo}
-                            onChangeText={(text) => {
-                                setContractNo(text);
-                                if (text.trim() !== '') {
-                                    const q = text.toLowerCase().trim();
-                                    const localMatches = (allContractsWithInvoices || []).filter(item => 
-                                        (item.contract_number || item.id || '').toString().toLowerCase().includes(q) ||
-                                        (item.seller_name || item.seller || '').toLowerCase().includes(q) ||
-                                        (item.buyer_name || item.buyer || '').toLowerCase().includes(q)
-                                    );
-                                    dispatch({
-                                        type: 'sendNewInvoice/searchContractsSuccess',
-                                        payload: localMatches
-                                    });
-                                } else {
-                                    handleClear();
-                                }
-                            }}
-                        />
-                        {contractNo.length > 0 && (
-                            <TouchableOpacity onPress={handleClear}>
-                                <Feather name="x" size={16} color="#9ca3af" />
-                            </TouchableOpacity>
-                        )}
-                    </View>
+                    <SearchBar
+                        containerStyle={{ flex: 1 }}
+                        placeholder="Search by contract no..."
+                        value={contractNo}
+                        onClear={handleClear}
+                        onChangeText={(text) => {
+                            setContractNo(text);
+                            if (text.trim() !== '') {
+                                const q = text.toLowerCase().trim();
+                                const localMatches = (allContractsWithInvoices || []).filter(item => 
+                                    (item.contract_number || item.id || '').toString().toLowerCase().includes(q) ||
+                                    (item.seller_name || item.seller || '').toLowerCase().includes(q) ||
+                                    (item.buyer_name || item.buyer || '').toLowerCase().includes(q)
+                                );
+                                dispatch({
+                                    type: 'sendNewInvoice/searchContractsSuccess',
+                                    payload: localMatches
+                                });
+                            } else {
+                                handleClear();
+                            }
+                        }}
+                    />
                     <TouchableOpacity
                         onPress={() => setShowAdvanced(!showAdvanced)}
                         style={{

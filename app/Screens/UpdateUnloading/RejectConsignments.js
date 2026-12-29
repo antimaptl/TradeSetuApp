@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TextInput, TouchableOpacity, ScrollView, Image,
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
+import SearchBar from '../../components/SearchBar';
 import Icon from 'react-native-vector-icons/Feather';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import ImagePicker from 'react-native-image-crop-picker';
@@ -665,21 +666,11 @@ const RejectConsignments = ({ navigation, route }) => {
                 {/* Search bar — same style as AllLoading */}
                 {!loadingRejections && rejections.length > 0 && (
                     <View>
-                        <View style={styles.searchBox}>
-                            <Icon name="search" size={18} color={'#9ca3af'} />
-                            <TextInput
-                                style={styles.searchInput}
-                                placeholder="Search by reason, status, remarks..."
-                                placeholderTextColor={'#9ca3af'}
-                                value={rejectionSearch}
-                                onChangeText={setRejectionSearch}
-                            />
-                            {rejectionSearch.length > 0 && (
-                                <TouchableOpacity onPress={() => setRejectionSearch('')}>
-                                    <Icon name="x" size={18} color={'#9ca3af'} />
-                                </TouchableOpacity>
-                            )}
-                        </View>
+                        <SearchBar
+                            placeholder="Search by reason, status, remarks..."
+                            value={rejectionSearch}
+                            onChangeText={setRejectionSearch}
+                        />
                         <Text style={{ ...FONTS.fontXs, color: '#9ca3af', fontWeight: '600', marginTop: 6, paddingHorizontal: 4 }}>
                             {filteredRejections.length} of {rejections.length} rejection{rejections.length !== 1 ? 's' : ''}
                         </Text>

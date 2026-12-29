@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
+import HeaderActionPill from '../../components/HeaderActionPill';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import CustomInput from '../../components/Input/CustomInput';
 import CustomButton from '../../components/CustomButton';
@@ -127,6 +128,13 @@ const AddCommodity = (props) => {
                 titleLeft
                 leftIcon={'back'}
                 title={'Add Commodity'}
+                rightActions={
+                    <HeaderActionPill
+                        label="All Commodities"
+                        icon="box"
+                        navigateTo="AllCommodity"
+                    />
+                }
             />
             <ScrollView contentContainerStyle={{ paddingBottom: 30 }}>
                 <View style={GlobalStyleSheet.container}>

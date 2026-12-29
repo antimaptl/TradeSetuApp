@@ -1,16 +1,19 @@
 import React from 'react';
-import { ScrollView, Text, TextInput, TouchableOpacity, View, ActivityIndicator, RefreshControl } from 'react-native';
+import { ScrollView, Text, TouchableOpacity, View, ActivityIndicator, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 // @ts-ignore
 import Header from '../../../layout/Header';
 // @ts-ignore
 import Feather from 'react-native-vector-icons/Feather';
+// @ts-ignore
+import SearchBar from '../../../components/SearchBar';
 import { COLORS } from '../../../constants/theme';
 import { styles } from './styles';
 import { AmendRequestUIProps, AmendRequestItem } from './types';
 
 const TypedHeader = Header as any;
 const TypedFeather = Feather as any;
+const TypedSearchBar = SearchBar as any;
 
 const FIELD_META: Record<string, { label: string }> = {
     delivery_period_from: { label: "Delivery From" },
@@ -140,16 +143,12 @@ export const AmendRequestUI: React.FC<AmendRequestUIProps> = ({
                     </View>
 
                     {/* Search */}
-                    <View style={styles.searchContainer}>
-                        <TypedFeather name="search" size={20} color={COLORS.primary} />
-                        <TextInput
-                            style={styles.searchInput}
-                            placeholder="Search by ID, Contract, Seller or Buyer..."
-                            placeholderTextColor={COLORS.label}
-                            value={searchText}
-                            onChangeText={setSearchText}
-                        />
-                    </View>
+                    <TypedSearchBar
+                        placeholder="Search by ID, Contract, Seller or Buyer..."
+                        value={searchText}
+                        onChangeText={setSearchText}
+                        containerStyle={{ marginBottom: 20 }}
+                    />
 
                     {/* List */}
                     {((isLoading && !refreshing) || (activeFilterTab === 'history' && isFetchingHistory)) ? (

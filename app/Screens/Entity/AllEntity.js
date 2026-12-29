@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Modal, TouchableWithoutFeedback, Animated, Dimensions, Easing, Alert, ActivityIndicator, RefreshControl, TextInput, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -11,6 +11,13 @@ import { getAllEntitiesRequest, deleteEntityRequest, updateEntityRequest, clearA
 import IOSIndicator from '../../components/iOSIndicator';
 import CustomAlert from '../../components/Modal/CustomAlert';
 import FloatingButton from '../../components/Button/FloatingButton';
+import EmptyState from '../../components/EmptyState';
+import AnimatedSearchFilterBar from '../../components/Filter/AnimatedSearchFilterBar';
+import FilterBottomSheet from '../../components/Filter/FilterBottomSheet';
+import useDebouncedValue from '../../hooks/useDebouncedValue';
+import { filterEntities } from '../../utils/entityFilter';
+
+const entitySearchTerms = ['Entity Name', 'GST Number', 'Entity Type'];
 
 const { width } = Dimensions.get('window');
 
@@ -30,6 +37,19 @@ const registerAsOptions = [
     { value: "Broker", label: "Broker" },
 ];
 
+const registerFilterTabs = [
+    { value: 'all', label: 'All' },
+    { value: 'Trader', label: 'Trader' },
+    { value: 'Broker', label: 'Broker' },
+    { value: 'Both', label: 'Both' },
+];
+
+const entityTypeFilterOptions = [
+    { value: 'all', label: 'All Types' },
+    { value: 'partnership', label: 'Partnership' },
+    { value: 'public_limited', label: 'Public Limited' },
+];
+
 const getEntityTypeLabel = (value) => {
     const option = entityTypes.find(opt => opt.value === value);
     return option ? option.label : value;
@@ -43,6 +63,13 @@ const AllEntity = (props) => {
     const [modalVisible, setModalVisible] = useState(false);
     const [selectedEntity, setSelectedEntity] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [selectedRegisterFilter, setSelectedRegisterFilter] = useState('all');
+    const [selectedEntityTypeFilter, setSelectedEntityTypeFilter] = useState('all');
+    const [searchText, setSearchText] = useState('');
+    const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+
+    const debouncedSearchText = useDebouncedValue(searchText, 300);
+    const listFadeAnim = useRef(new Animated.Value(1)).current;
 
     // Edit Mode State
     const [isEditing, setIsEditing] = useState(false);
@@ -66,8 +93,8 @@ const AllEntity = (props) => {
         title: '',
         message: '',
         type: 'info',
-        onConfirm: () => {},
-        onCancel: () => {},
+        onConfirm: () => { },
+        onCancel: () => { },
         confirmText: '',
     });
 
@@ -188,6 +215,62 @@ const AllEntity = (props) => {
         dispatch(getAllEntitiesRequest());
         setTimeout(() => setRefreshing(false), 1000);
     };
+
+    const filteredEntities = useMemo(() => {
+        return filterEntities(entities, {
+            query: debouncedSearchText,
+            registerType: selectedRegisterFilter,
+            entityType: selectedEntityTypeFilter,
+            getEntityTypeLabel,
+        });
+    }, [entities, debouncedSearchText, selectedRegisterFilter, selectedEntityTypeFilter]);
+
+    // Smooth result / empty-state transition on search or filter updates
+    useEffect(() => {
+        listFadeAnim.setValue(0.65);
+        Animated.timing(listFadeAnim, {
+            toValue: 1,
+            duration: 220,
+            easing: Easing.out(Easing.quad),
+            useNativeDriver: true,
+        }).start();
+    }, [debouncedSearchText, selectedRegisterFilter, selectedEntityTypeFilter, listFadeAnim]);
+
+    const handleResetFilters = useCallback(() => {
+        setSelectedRegisterFilter('all');
+        setSelectedEntityTypeFilter('all');
+    }, []);
+
+    const handleClearAllSearchAndFilters = useCallback(() => {
+        setSearchText('');
+        setSelectedRegisterFilter('all');
+        setSelectedEntityTypeFilter('all');
+    }, []);
+
+    const activeFilterCount =
+        (selectedRegisterFilter !== 'all' ? 1 : 0) +
+        (selectedEntityTypeFilter !== 'all' ? 1 : 0);
+    const isFilterActive = activeFilterCount > 0;
+    const hasSearchOrFilter = isFilterActive || Boolean(debouncedSearchText.trim());
+
+    const filterSections = useMemo(() => ([
+        {
+            key: 'registerType',
+            title: 'Register Type',
+            variant: 'chips',
+            options: registerFilterTabs,
+            selectedValue: selectedRegisterFilter,
+            onSelect: setSelectedRegisterFilter,
+        },
+        {
+            key: 'entityType',
+            title: 'Entity Type',
+            variant: 'list',
+            options: entityTypeFilterOptions,
+            selectedValue: selectedEntityTypeFilter,
+            onSelect: setSelectedEntityTypeFilter,
+        },
+    ]), [selectedRegisterFilter, selectedEntityTypeFilter]);
 
     // Delete handler
     const handleDelete = (entityId) => {
@@ -359,29 +442,41 @@ const AllEntity = (props) => {
                     <Text style={{ ...FONTS.font, color: COLORS.text, marginTop: 10 }}>Loading entities...</Text>
                 </View>
             ) : (
-                <ScrollView
-                    contentContainerStyle={{ paddingBottom: 20 }}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={refreshing}
-                            onRefresh={onRefresh}
-                            colors={[COLORS.primary]}
+                <View style={{ flex: 1 }}>
+                    <View style={{ paddingHorizontal: 15, paddingTop: 15, paddingBottom: 10 }}>
+                        <AnimatedSearchFilterBar
+                            value={searchText}
+                            onChangeText={setSearchText}
+                            onClear={() => setSearchText('')}
+                            placeholder="Search entity..."
+                            animatedPrefix="Search for "
+                            animatedTerms={entitySearchTerms}
+                            isFilterOpen={filterSheetVisible}
+                            hasActiveFilter={isFilterActive}
+                            activeFilterCount={activeFilterCount}
+                            onFilterPress={() => setFilterSheetVisible(true)}
                         />
-                    }
-                >
-                    <View style={GlobalStyleSheet.container}>
-                        {entities.length === 0 ? (
-                            <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 60 }}>
-                                <Feather name="inbox" size={60} color={COLORS.text} style={{ opacity: 0.3, marginBottom: 15 }} />
-                                <Text style={{ ...FONTS.h6, color: COLORS.text, opacity: 0.6 }}>No entities found</Text>
-                                <Text style={{ ...FONTS.font, color: COLORS.text, opacity: 0.5, marginTop: 5 }}>Add your first entity to get started</Text>
-                            </View>
-                        ) : (
-                            entities.map((data, index) => {
+                    </View>
+
+                    <Animated.View style={{ flex: 1, opacity: listFadeAnim }}>
+                        <FlatList
+                            data={filteredEntities}
+                            keyExtractor={(item, index) => String(item.id || index)}
+                            contentContainerStyle={{ paddingHorizontal: 15, paddingTop: 4, paddingBottom: 100, flexGrow: 1 }}
+                            keyboardShouldPersistTaps="handled"
+                            keyboardDismissMode="on-drag"
+                            showsVerticalScrollIndicator={false}
+                            refreshControl={
+                                <RefreshControl
+                                    refreshing={refreshing}
+                                    onRefresh={onRefresh}
+                                    colors={[COLORS.primary]}
+                                />
+                            }
+                            renderItem={({ item: data }) => {
                                 const iconData = getEntityIcon(data.register_type);
                                 return (
                                     <TouchableOpacity
-                                        key={data.id || index}
                                         activeOpacity={0.8}
                                         onPress={() => openModal(data)}
                                         style={{
@@ -407,12 +502,12 @@ const AllEntity = (props) => {
                                         >
                                             <Feather name={iconData.icon} size={22} color={iconData.iconColor} />
                                         </View>
- 
+
                                         <View style={{ flex: 1 }}>
                                             <Text style={{ ...FONTS.h6, marginBottom: 2 }}>{data.entity_name}</Text>
                                             <Text style={{ ...FONTS.font, fontSize: 13, color: COLORS.text }}>{getEntityTypeLabel(data.entity_type)}</Text>
                                         </View>
- 
+
                                         <View style={{ alignItems: 'flex-end' }}>
                                             <Text style={{ ...FONTS.font, fontSize: 13, color: COLORS.text, textAlign: 'right' }}>
                                                 {data.gst_number}
@@ -420,12 +515,39 @@ const AllEntity = (props) => {
                                         </View>
                                     </TouchableOpacity>
                                 );
-                            })
-                        )}
-                    </View>
-                </ScrollView>
+                            }}
+                            ListEmptyComponent={
+                                <EmptyState
+                                    icon={hasSearchOrFilter ? 'search' : 'inbox'}
+                                    title={hasSearchOrFilter ? 'No Matching Entities' : 'No Entities Found'}
+                                    subtitle={
+                                        hasSearchOrFilter
+                                            ? 'Try changing your search keyword or resetting the applied filters.'
+                                            : 'Add your first entity to start creating contracts.'
+                                    }
+                                    actionLabel={hasSearchOrFilter ? 'Reset Search & Filters' : undefined}
+                                    actionIcon={hasSearchOrFilter ? 'rotate-ccw' : undefined}
+                                    onActionPress={hasSearchOrFilter ? handleClearAllSearchAndFilters : undefined}
+                                    containerStyle={{ flex: 1, paddingVertical: 70 }}
+                                />
+                            }
+                        />
+                    </Animated.View>
+                </View>
             )}
- 
+
+            <FilterBottomSheet
+                visible={filterSheetVisible}
+                onClose={() => setFilterSheetVisible(false)}
+                title="Filter Entities"
+                sections={filterSections}
+                onReset={handleResetFilters}
+                hasActiveFilter={isFilterActive}
+                resultCount={filteredEntities.length}
+                resultLabel="entity"
+                resultLabelPlural="entities"
+            />
+
             <Modal
                 animationType="fade"
                 transparent={true}
@@ -442,7 +564,7 @@ const AllEntity = (props) => {
                     <TouchableWithoutFeedback onPress={closeModal}>
                         <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0 }} />
                     </TouchableWithoutFeedback>
- 
+
                     <Animated.View style={{
                         width: '100%',
                         maxWidth: 400,
@@ -518,10 +640,10 @@ const AllEntity = (props) => {
                                         <Feather name="x" size={20} color={COLORS.title} />
                                     </TouchableOpacity>
                                 </View>
- 
+
                                 {/* Divider */}
                                 <View style={{ height: 1, backgroundColor: COLORS.borderColor, marginBottom: 25 }} />
- 
+
                                 {/* Details Grid */}
                                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
                                     {renderDetailItem({
@@ -573,7 +695,7 @@ const AllEntity = (props) => {
                                         multiline: true
                                     })}
                                 </View>
- 
+
                                 {/* Actions */}
                                 {isEditing ? (
                                     <View style={{ flexDirection: 'row', gap: 15, marginTop: 10 }}>
@@ -606,7 +728,7 @@ const AllEntity = (props) => {
                                                 </>
                                             )}
                                         </TouchableOpacity>
- 
+
                                         <TouchableOpacity
                                             activeOpacity={0.8}
                                             style={{
@@ -649,7 +771,7 @@ const AllEntity = (props) => {
                                             <Feather name="edit-2" size={18} color={COLORS.white} />
                                             <Text style={{ ...FONTS.font, fontWeight: '700', color: COLORS.white, fontSize: 15 }}>Edit</Text>
                                         </TouchableOpacity>
- 
+
                                         <TouchableOpacity
                                             activeOpacity={0.8}
                                             style={{
@@ -681,7 +803,7 @@ const AllEntity = (props) => {
                     </Animated.View>
                 </View>
             </Modal>
- 
+
             {/* Modal for Register As Selection */}
             <Modal
                 animationType="slide"
@@ -731,7 +853,7 @@ const AllEntity = (props) => {
                     </View>
                 </TouchableWithoutFeedback>
             </Modal>
- 
+
             {/* Modal for Entity Type Selection */}
             <Modal
                 animationType="slide"
@@ -783,7 +905,7 @@ const AllEntity = (props) => {
             </Modal>
 
             <FloatingButton onPress={() => navigation.navigate('AddEntity')} />
- 
+
             <CustomAlert
                 visible={alertConfig.visible}
                 title={alertConfig.title}
@@ -796,7 +918,7 @@ const AllEntity = (props) => {
         </SafeAreaView>
     );
 };
- 
+
 const styles = StyleSheet.create({})
- 
+
 export default AllEntity;

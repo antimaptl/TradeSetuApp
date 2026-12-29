@@ -9,6 +9,7 @@ import { submitSellerResponseRequest, submitPreUnloadingSellerResponseRequest, u
 import CustomAlert from '../../components/Modal/CustomAlert';
 import { getContractMyRoleRequest, resetContractDetails } from '../../store/slices/contract/contractDetails/contractDetailsSlice';
 import ImagePicker from 'react-native-image-crop-picker';
+import { BASE_URL } from '../../services/api/axiosInstance';
 
 const UnloadingDetails = ({ route, navigation }) => {
     const dispatch = useDispatch();
@@ -171,7 +172,7 @@ const UnloadingDetails = ({ route, navigation }) => {
         if (filePath.startsWith('http://') || filePath.startsWith('https://')) {
             return filePath;
         }
-        const baseUrlPart = 'https://api.tradesetu.com';
+        const baseUrlPart = BASE_URL.split('/api')[0];
         const cleanPath = filePath.startsWith('/') ? filePath : '/' + filePath;
         
         if (cleanPath.startsWith('/uploads/')) {

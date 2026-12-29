@@ -9,6 +9,7 @@ import Header from '../../layout/Header';
 import axiosInstance from '../../services/api/axiosInstance';
 import { DASHBOARD_ENDPOINTS } from '../../constants/apiEndpoints';
 import { useFocusEffect } from '@react-navigation/native';
+import { useNetwork } from '../../context/NetworkContext';
 import ComingSoon from '../../components/ComingSoon';
 
 
@@ -19,7 +20,7 @@ const QUICK_ACTIONS = [
     { title: 'Add Party', icon: 'user-plus', color: '#00C48C', bg: '#E6F9F2', route: 'AddParty' },
     { title: 'Send Invoice', icon: 'send', color: '#7B61FF', bg: '#F2EFFF', route: 'SendNewInvoice' },
     { title: 'Add Commodity', icon: 'package', color: '#FFB020', bg: '#FFF7E6', route: 'AddCommodity' },
-    { title: 'Loading Entry', icon: 'truck', color: '#FF4081', bg: '#FCE4EC', route: 'UpdateLoading' },
+    { title: 'Loading Entry', icon: 'truck', color: '#FF4081', bg: '#FCE4EC', route: 'AddLoading' },
     { title: 'Quality Rebate', icon: 'percent', color: '#9C27B0', bg: '#F3E5F5', route: 'AddQualityandRebate' },
     { title: 'View Reports', icon: 'bar-chart-2', color: '#4A90E2', bg: '#EFF6FF', route: 'Charts' },
     { title: 'Settings', icon: 'settings', color: '#6C757D', bg: '#F8F9FA', route: 'Profile' },
@@ -88,8 +89,9 @@ const MainHome = ({ navigation }) => {
     const [stats, setStats] = useState(null);
     const [isLoading, setIsLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const { reconnectCount } = useNetwork();
 
-    const fetchDashboardStats = async () => {
+    const fetchDashboardStats = useCallback(async () => {
         try {
             const response = await axiosInstance.get(DASHBOARD_ENDPOINTS.GET_STATS);
             if (response.data && response.data.summary) {
@@ -101,18 +103,25 @@ const MainHome = ({ navigation }) => {
             setIsLoading(false);
             setRefreshing(false);
         }
-    };
+    }, []);
 
     useFocusEffect(
         useCallback(() => {
             fetchDashboardStats();
-        }, [])
+        }, [fetchDashboardStats])
     );
+
+    // Automatically refresh dashboard data when internet/server recovers
+    useEffect(() => {
+        if (reconnectCount > 0) {
+            fetchDashboardStats();
+        }
+    }, [reconnectCount, fetchDashboardStats]);
 
     const onRefresh = useCallback(() => {
         setRefreshing(true);
         fetchDashboardStats();
-    }, []);
+    }, [fetchDashboardStats]);
 
     // Render Status Badge
     const renderStatusBadge = (status) => {

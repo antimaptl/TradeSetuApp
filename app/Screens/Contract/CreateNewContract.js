@@ -1,23 +1,44 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, LayoutAnimation, Platform, UIManager, FlatList, KeyboardAvoidingView, Modal, TouchableWithoutFeedback, ActivityIndicator } from 'react-native';
+import React, { useState, useRef, useMemo, useEffect, useCallback } from 'react';
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TextInput, LayoutAnimation, Platform, UIManager, FlatList, KeyboardAvoidingView, Modal, TouchableWithoutFeedback, ActivityIndicator, Animated, Easing, RefreshControl } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import ComingSoon from '../../components/ComingSoon';
 import Feather from 'react-native-vector-icons/Feather';
+import FontAwesome from 'react-native-vector-icons/FontAwesome';
 import CustomInput from '../../components/Input/CustomInput';
 import CustomButton from '../../components/CustomButton';
 import { format, differenceInDays } from 'date-fns';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import ImagePicker from 'react-native-image-crop-picker';
 import CustomAlert from '../../components/Modal/CustomAlert';
+import LocationPickerModal from '../../components/Modal/LocationPickerModal';
+import ModernLoader from '../../components/ModernLoader';
+import ContractWizardHeader from '../../components/Contract/ContractWizardHeader';
+import ContractSummaryStep from '../../components/Contract/ContractSummaryStep';
+import RouteLocationFields from '../../components/Contract/RouteLocationFields';
+
+const DRAFT_STORAGE_KEY = '@tradesetu_contract_draft_v1';
+const WIZARD_STEP_ORDER = [0, 2, 3, 4, 5, 6];
+const REQUIRED_STEP_INDICES = [0, 2, 3, 4, 5];
+const NEXT_STEP_LABELS = {
+    0: 'Parties',
+    2: 'Commodity',
+    3: 'Delivery',
+    4: 'Financials',
+    5: 'Summary',
+};
 
 // Redux actions
 import { getAllPartiesRequest } from '../../store/slices/party/allParty';
 import { getAllEntitiesRequest } from '../../store/slices/entity/allEntity';
+import { getAllEntitiesApi } from '../../services/api/entity/allEntity';
+import { getAllPartiesApi } from '../../services/api/party/allParty';
+import { filterQualityRebateSchedulesApi } from '../../services/api/QualityandRebate/allQualityandRebate';
 import { getCategoriesRequest, getSubcategoriesRequest, getVarietiesRequest } from '../../store/slices/QualityandRebate/addQualityandRebate';
 import { getAllSchedulesRequest } from '../../store/slices/QualityandRebate/allQualityandRebate';
 import {
@@ -43,7 +64,9 @@ if (Platform.OS === 'android') {
 // LabelWithIcon Component
 const LabelWithIcon = ({ icon, label, required }) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-        <View style={{ marginRight: 8 }}>{icon}</View>
+        <View style={{ marginRight: 8 }}>
+            {React.isValidElement(icon) ? React.cloneElement(icon, { color: COLORS.text }) : icon}
+        </View>
         <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600' }}>
             {label}
             {required && <Text style={{ color: COLORS.red }}> *</Text>}
@@ -70,56 +93,26 @@ const SubSectionHeader = ({ icon, title }) => (
     </View>
 );
 
-// Accordion Item Component
-const AccordionItem = ({ title, index, stepNumber, expanded, completed, error, onToggle, children }) => {
+// StepCard Component (minimal, airy single-step container)
+const AccordionItem = ({ title, subtitle, expanded, children }) => {
+    if (!expanded) return null;
     return (
-        <View style={[
-            styles.accordionCard,
-            expanded && styles.accordionCardActive,
-            error && styles.accordionCardError
-        ]}>
-            <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => onToggle(index)}
-                style={styles.accordionHeader}
-            >
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <View style={[
-                        styles.stepIndicator,
-                        expanded && styles.stepIndicatorActive,
-                        completed && styles.stepIndicatorCompleted,
-                        error && styles.stepIndicatorError
-                    ]}>
-                        {completed ? (
-                            <Feather name="check" size={12} color={COLORS.white} />
-                        ) : (
-                            <Text style={[styles.stepNumber, expanded && { color: COLORS.white }, error && { color: COLORS.white }]}>{stepNumber || (index + 1)}</Text>
-                        )}
-                    </View>
-                    <Text style={[
-                        styles.accordionTitle,
-                        expanded && { color: COLORS.title },
-                        error && { color: COLORS.danger }
-                    ]}>{title}</Text>
-                </View>
-                <Feather
-                    name={expanded ? "chevron-up" : (completed ? "check-circle" : "chevron-down")}
-                    size={20}
-                    color={completed ? COLORS.success : (error ? COLORS.danger : COLORS.text)}
-                />
-            </TouchableOpacity>
-            {expanded && (
-                <View style={styles.accordionBody}>
-                    {children}
-                    {error && <Text style={styles.errorText}>Please complete all required fields.</Text>}
-                </View>
-            )}
+        <View style={styles.stepCard}>
+            <View style={styles.stepCardHeader}>
+                <Text style={styles.stepCardTitle}>{title}</Text>
+                {Boolean(subtitle) && (
+                    <Text style={styles.stepCardSubtitle}>{subtitle}</Text>
+                )}
+            </View>
+            <View style={styles.stepCardBody}>
+                {children}
+            </View>
         </View>
     );
 };
 
 // Bottom Sheet Dropdown Component
-const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, required, disabled, style, title, icon }) => {
+const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, required, disabled, style, title, icon, onOpen, loading }) => {
     const [modalVisible, setModalVisible] = useState(false);
     const [searchText, setSearchText] = useState('');
 
@@ -155,7 +148,14 @@ const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, req
                         {required && <Text style={{ color: COLORS.red }}> *</Text>}
                     </Text>
             )}
-            <TouchableOpacity onPress={() => !disabled && setModalVisible(true)} disabled={disabled}>
+            <TouchableOpacity
+                onPress={() => {
+                    if (disabled) return;
+                    if (onOpen) onOpen();
+                    setModalVisible(true);
+                }}
+                disabled={disabled}
+            >
                 <View pointerEvents="none">
                     <CustomInput
                         placeholder={placeholder}
@@ -193,27 +193,33 @@ const BottomSheetDropdown = ({ value, options, onSelect, placeholder, label, req
                                     />
                                 </View>
                             )}
-                            <FlatList
-                                data={filteredOptions}
-                                keyExtractor={(item, index) => index.toString()}
-                                renderItem={({ item }) => {
-                                    const displayText = typeof item === 'object' ? item.label : item;
-                                    return (
-                                        <TouchableOpacity
-                                            style={styles.modalItem}
-                                            onPress={() => handleSelect(item)}
-                                        >
-                                            <Text style={{ ...FONTS.font, color: COLORS.title }}>{displayText}</Text>
-                                        </TouchableOpacity>
-                                    );
-                                }}
-                                contentContainerStyle={{ paddingBottom: 20 }}
-                                ListEmptyComponent={
-                                    <Text style={{ ...FONTS.font, color: COLORS.text, textAlign: 'center', padding: 20 }}>
-                                        No options found
-                                    </Text>
-                                }
-                            />
+                            {loading ? (
+                                <View style={{ padding: 20, alignItems: 'center' }}>
+                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                </View>
+                            ) : (
+                                <FlatList
+                                    data={filteredOptions}
+                                    keyExtractor={(item, index) => index.toString()}
+                                    renderItem={({ item }) => {
+                                        const displayText = typeof item === 'object' ? item.label : item;
+                                        return (
+                                            <TouchableOpacity
+                                                style={styles.modalItem}
+                                                onPress={() => handleSelect(item)}
+                                            >
+                                                <Text style={{ ...FONTS.font, color: COLORS.title }}>{displayText}</Text>
+                                            </TouchableOpacity>
+                                        );
+                                    }}
+                                    contentContainerStyle={{ paddingBottom: 20 }}
+                                    ListEmptyComponent={
+                                        <Text style={{ ...FONTS.font, color: COLORS.text, textAlign: 'center', padding: 20 }}>
+                                            No options found
+                                        </Text>
+                                    }
+                                />
+                            )}
                         </View>
                     </View>
                 </TouchableWithoutFeedback>
@@ -237,7 +243,7 @@ const CreateNewContract = () => {
     // Redux state
     const { parties, isLoading: partiesLoading } = useSelector(state => state.allParty);
     const { entities, isLoading: entitiesLoading } = useSelector(state => state.allEntity);
-    const { categories, subcategories, varieties, isLoading: commodityLoading } = useSelector(state => state.addQualityandRebate);
+    const { categories, subcategories, varieties, isLoadingCategories: commodityLoading } = useSelector(state => state.addQualityandRebate);
     const { schedules, isLoading: schedulesLoading } = useSelector(state => state.allQualityandRebate);
     const {
         sellerRepresentatives,
@@ -263,18 +269,38 @@ const CreateNewContract = () => {
     const [alertMessage, setAlertMessage] = useState('');
     const [alertType, setAlertType] = useState('info');
     const [alertConfirmHandler, setAlertConfirmHandler] = useState(null);
+    const [alertCancelHandler, setAlertCancelHandler] = useState(null);
+    const [alertConfirmText, setAlertConfirmText] = useState(undefined);
+    const [alertCancelText, setAlertCancelText] = useState('Cancel');
 
-    const showAlert = (title, message, type = 'info', onConfirm = null) => {
+    const showAlert = (title, message, type = 'info', onConfirm = null, options = {}) => {
         setAlertTitle(title);
         setAlertMessage(message);
         setAlertType(type);
         setAlertConfirmHandler(() => onConfirm);
+        setAlertCancelHandler(() => options.onCancel || null);
+        setAlertConfirmText(options.confirmText);
+        setAlertCancelText(options.cancelText || 'Cancel');
         setAlertVisible(true);
     };
 
-    // Active Accordion Section
+    // Active Wizard Step (0, 2, 3, 4, 5, 6=Summary)
     const [activeSection, setActiveSection] = useState(0);
     const [errorSections, setErrorSections] = useState({});
+    const [isSavingDraft, setIsSavingDraft] = useState(false);
+    const [hasSavedDraft, setHasSavedDraft] = useState(false);
+    const [pullRefreshing, setPullRefreshing] = useState(false);
+    const hasAutoRestoredDraftRef = useRef(false);
+    const draftRestoreDoneRef = useRef(false);
+    const autoSaveTimerRef = useRef(null);
+    const latestDraftRef = useRef(null);
+    const hasDraftContentRef = useRef(false);
+    const suppressAutoSaveRef = useRef(false);
+    const scrollViewRef = useRef(null);
+    const stepFadeAnim = useRef(new Animated.Value(1)).current;
+    const stepTranslateY = useRef(new Animated.Value(0)).current;
+
+    const draftStorageKey = currentUserId ? `${DRAFT_STORAGE_KEY}_${currentUserId}` : DRAFT_STORAGE_KEY;
 
     // Form State - Section 1: Entity & Broker
     const [selectedEntity, setSelectedEntity] = useState('');
@@ -293,9 +319,9 @@ const CreateNewContract = () => {
     const [buyerBroker, setBuyerBroker] = useState('');
     const [buyerBrokerRep, setBuyerBrokerRep] = useState('');
     const [sellerBrokerageAmount, setSellerBrokerageAmount] = useState('');
-    const [sellerBrokerageUnit, setSellerBrokerageUnit] = useState('');
+    const [sellerBrokerageUnit, setSellerBrokerageUnit] = useState('quintal');
     const [buyerBrokerageAmount, setBuyerBrokerageAmount] = useState('');
-    const [buyerBrokerageUnit, setBuyerBrokerageUnit] = useState('');
+    const [buyerBrokerageUnit, setBuyerBrokerageUnit] = useState('quintal');
 
     // Disabled States
     const [isSellerDisabled, setIsSellerDisabled] = useState(false);
@@ -318,12 +344,14 @@ const CreateNewContract = () => {
             qualityRebateScheduleId: '',
             specFilePath: '',
             quantity: '',
-            quantityUnit: '',
-            quantityTolerance: '',
+            quantityUnit: 'Metric Ton',
+            quantityTolerance: '5',
             price: '',
-            pricePer: '',
+            pricePer: 'Quintal',
             subcategoryOptions: [],
             varietyOptions: [],
+            qualityScheduleOptions: [],
+            isLoadingSchedules: false,
         }
     ]);
 
@@ -337,6 +365,22 @@ const CreateNewContract = () => {
     const [originLongitude, setOriginLongitude] = useState(null);
     const [destinationLatitude, setDestinationLatitude] = useState(null);
     const [destinationLongitude, setDestinationLongitude] = useState(null);
+    const [mapPickerField, setMapPickerField] = useState(null); // 'origin' | 'destination' | null
+
+    const handleConfirmMapLocation = useCallback((location) => {
+        if (mapPickerField === 'origin') {
+            setOrigin(location.address);
+            setOriginLatitude(location.latitude);
+            setOriginLongitude(location.longitude);
+            setOriginSuggestions([]);
+        } else if (mapPickerField === 'destination') {
+            setDestination(location.address);
+            setDestinationLatitude(location.latitude);
+            setDestinationLongitude(location.longitude);
+            setDestinationSuggestions([]);
+        }
+        setMapPickerField(null);
+    }, [mapPickerField]);
 
     const fetchOriginSuggestions = async (query) => {
         setOrigin(query);
@@ -432,17 +476,58 @@ const CreateNewContract = () => {
         { value: 'manual', label: 'Upload Specification Document' }
     ];
 
-    // Fetch initial data
-    useEffect(() => {
+    // Initial check loader state
+    const [isInitialChecking, setIsInitialChecking] = useState(true);
+    const [hasDispatchedInitialCheck, setHasDispatchedInitialCheck] = useState(false);
+    const shouldRecheckOnFocusRef = useRef(false);
+    const [isLoadingBrokerParties, setIsLoadingBrokerParties] = useState(false);
+    const brokerPartiesRequestIdRef = useRef(0);
+    const [traderParties, setTraderParties] = useState([]);
+    const [traderPartyOptions, setTraderPartyOptions] = useState([]);
+    const [isLoadingTraderParties, setIsLoadingTraderParties] = useState(false);
+    const traderPartiesRequestIdRef = useRef(0);
+    const scheduleRequestIdsRef = useRef({});
+    const [tradingEntities, setTradingEntities] = useState([]);
+    const [isLoadingTradingEntities, setIsLoadingTradingEntities] = useState(false);
+    const tradingEntitiesRequestIdRef = useRef(0);
+
+    const runInitialContractChecks = useCallback(() => {
+        setIsInitialChecking(true);
+        setShowPrerequisiteModal(false);
         dispatch(getAllPartiesRequest());
         dispatch(getAllEntitiesRequest());
         dispatch(getAllSchedulesRequest());
         dispatch(getCategoriesRequest());
+        setHasDispatchedInitialCheck(true);
     }, [dispatch]);
+
+    // Fetch initial data on mount
+    useEffect(() => {
+        runInitialContractChecks();
+    }, [runInitialContractChecks]);
+
+    // Re-check with loader when returning from Add Entity / Party / Commodity
+    useFocusEffect(
+        useCallback(() => {
+            if (shouldRecheckOnFocusRef.current) {
+                shouldRecheckOnFocusRef.current = false;
+                runInitialContractChecks();
+            }
+        }, [runInitialContractChecks])
+    );
 
     // Handle contract creation success/error
     useEffect(() => {
         if (createSuccess) {
+            suppressAutoSaveRef.current = true;
+            hasDraftContentRef.current = false;
+            latestDraftRef.current = null;
+            if (autoSaveTimerRef.current) {
+                clearTimeout(autoSaveTimerRef.current);
+                autoSaveTimerRef.current = null;
+            }
+            AsyncStorage.removeItem(draftStorageKey).catch(() => {});
+            setHasSavedDraft(false);
             showAlert('Success', 'Contract created successfully', 'success', () => {
                 dispatch(resetCreateContract());
                 navigation.goBack();
@@ -452,7 +537,7 @@ const CreateNewContract = () => {
         if (createError) {
             showAlert('Error', createError || 'Failed to create contract', 'error');
         }
-    }, [createSuccess, createError, dispatch, navigation]);
+    }, [createSuccess, createError, dispatch, navigation, draftStorageKey]);
 
     // Update entity options (filtered by company_id)
     useEffect(() => {
@@ -478,13 +563,8 @@ const CreateNewContract = () => {
 
     // Update commodity options
     useEffect(() => {
-        console.log('Categories received:', categories);
-        if (categories && categories.length > 0) {
-            const mapped = categories.map(c => {
-                console.log('Mapping category:', c);
-                return { value: c.id, label: c.category_name };
-            });
-            console.log('Commodity options mapped:', mapped);
+        if (Array.isArray(categories)) {
+            const mapped = categories.map(c => ({ value: c.id, label: c.category_name }));
             setCommodityOptions(mapped);
         }
     }, [categories]);
@@ -594,9 +674,9 @@ const CreateNewContract = () => {
         setBuyerBroker('');
         setBuyerBrokerRep('');
         setSellerBrokerageAmount('');
-        setSellerBrokerageUnit('');
+        setSellerBrokerageUnit('quintal');
         setBuyerBrokerageAmount('');
-        setBuyerBrokerageUnit('');
+        setBuyerBrokerageUnit('quintal');
 
         // Reset commodities to single empty commodity
         setCommodities([{
@@ -608,12 +688,14 @@ const CreateNewContract = () => {
             qualityRebateScheduleId: '',
             specFilePath: '',
             quantity: '',
-            quantityUnit: '',
-            quantityTolerance: '',
+            quantityUnit: 'Metric Ton',
+            quantityTolerance: '5',
             price: '',
-            pricePer: '',
+            pricePer: 'Quintal',
             subcategoryOptions: [],
             varietyOptions: [],
+            qualityScheduleOptions: [],
+            isLoadingSchedules: false,
         }]);
 
         // Reset delivery dates to default
@@ -640,11 +722,188 @@ const CreateNewContract = () => {
         dispatch(resetAllRepresentatives());
     };
 
+    // Fetch active Broker entities on demand when Trading Entity dropdown opens
+    const fetchTradingEntities = useCallback(async () => {
+        const requestId = ++tradingEntitiesRequestIdRef.current;
+        setIsLoadingTradingEntities(true);
+        try {
+            const params = { status: 'active', register_type: 'Broker' };
+            console.log('[TRADING ENTITY API] Requesting Params:', JSON.stringify(params));
+            const response = await getAllEntitiesApi(params);
+            console.log('[TRADING ENTITY API RESPONSE] Status:', response?.status, 'URL:', response?.config?.url, 'Params:', JSON.stringify(response?.config?.params || {}));
+            console.log('[TRADING ENTITY API DATA]', JSON.stringify(response?.data, null, 2));
+            if (requestId !== tradingEntitiesRequestIdRef.current) return;
+
+            const data = response?.data;
+            let list = [];
+            if (data) {
+                if (data.data && Array.isArray(data.data.entities)) {
+                    list = data.data.entities;
+                } else if (Array.isArray(data.entities)) {
+                    list = data.entities;
+                } else if (Array.isArray(data.data)) {
+                    list = data.data;
+                } else if (Array.isArray(data)) {
+                    list = data;
+                }
+            }
+
+            const filtered = companyId ? list.filter(e => e.company_id === companyId) : list;
+            setTradingEntities(filtered);
+            setEntityOptions(filtered.map(e => ({ value: e.id, label: e.entity_name })));
+        } catch (error) {
+            if (requestId !== tradingEntitiesRequestIdRef.current) return;
+            console.error('[TRADING ENTITY API ERROR]', error.response?.data || error.message);
+            setTradingEntities([]);
+            setEntityOptions([]);
+        } finally {
+            if (requestId === tradingEntitiesRequestIdRef.current) {
+                setIsLoadingTradingEntities(false);
+            }
+        }
+    }, [companyId]);
+
+    // Extract party list from common API response shapes
+    const extractPartiesList = useCallback((data) => {
+        if (!data) return [];
+        if (data.data && Array.isArray(data.data.parties)) return data.data.parties;
+        if (Array.isArray(data.parties)) return data.parties;
+        if (Array.isArray(data.data)) return data.data;
+        if (Array.isArray(data)) return data;
+        return [];
+    }, []);
+
+    // Fetch active Trader parties for Seller & Buyer dropdowns
+    const fetchTraderParties = useCallback(async () => {
+        const requestId = ++traderPartiesRequestIdRef.current;
+        setIsLoadingTraderParties(true);
+        try {
+            const params = { status: 'active', register_type: 'Trader' };
+            console.log('[TRADER PARTIES API] Requesting Params:', JSON.stringify(params));
+            const response = await getAllPartiesApi(params);
+            console.log('[TRADER PARTIES API RESPONSE] Status:', response?.status, 'URL:', response?.config?.url, 'Params:', JSON.stringify(response?.config?.params || {}));
+            console.log('[TRADER PARTIES API DATA]', JSON.stringify(response?.data, null, 2));
+            if (requestId !== traderPartiesRequestIdRef.current) return;
+
+            const list = extractPartiesList(response?.data);
+            setTraderParties(list);
+            setTraderPartyOptions(list.map(p => ({ value: p.entity_id, label: p.party_name })));
+        } catch (error) {
+            if (requestId !== traderPartiesRequestIdRef.current) return;
+            console.error('[TRADER PARTIES API ERROR]', error.response?.data || error.message);
+            setTraderParties([]);
+            setTraderPartyOptions([]);
+        } finally {
+            if (requestId === traderPartiesRequestIdRef.current) {
+                setIsLoadingTraderParties(false);
+            }
+        }
+    }, [extractPartiesList]);
+
+    // Fetch active Broker parties for manual Seller/Buyer broker selection
+    const fetchBrokerParties = useCallback(async (target, requestId) => {
+        setIsLoadingBrokerParties(true);
+        try {
+            const params = { status: 'active', register_type: 'Broker' };
+            console.log('[BROKER PARTIES API] Requesting for:', target, 'Params:', JSON.stringify(params));
+            const response = await getAllPartiesApi(params);
+            console.log('[BROKER PARTIES API RESPONSE] Status:', response?.status, 'URL:', response?.config?.url, 'Params:', JSON.stringify(response?.config?.params || {}));
+            console.log('[BROKER PARTIES API DATA]', JSON.stringify(response?.data, null, 2));
+            if (requestId !== brokerPartiesRequestIdRef.current) return;
+
+            const brokerParties = extractPartiesList(response?.data);
+            const mapped = brokerParties.map(p => ({ value: p.entity_id, label: p.party_name }));
+            if (target === 'buyer') {
+                setBuyerBrokerOptions(mapped);
+            } else if (target === 'seller') {
+                setSellerBrokerOptions(mapped);
+            }
+        } catch (error) {
+            if (requestId !== brokerPartiesRequestIdRef.current) return;
+            console.error('Get Broker Parties API Error:', error.response?.data || error.message);
+            if (target === 'buyer') {
+                setBuyerBrokerOptions([]);
+            } else if (target === 'seller') {
+                setSellerBrokerOptions([]);
+            }
+        } finally {
+            if (requestId === brokerPartiesRequestIdRef.current) {
+                setIsLoadingBrokerParties(false);
+            }
+        }
+    }, [extractPartiesList]);
+
+    // Apply Broker auto-fill logic for selected Trading Entity & Broker Role
+    const applyBrokerSelection = useCallback((entityId, brokerRole) => {
+        if (!entityId || activeTab !== '1' || !brokerRole) return;
+
+        const selectedEntityObj = tradingEntities.find(e => e.id === entityId) || entities.find(e => e.id === entityId);
+        if (!selectedEntityObj) return;
+
+        const requestId = ++brokerPartiesRequestIdRef.current;
+        const entityOption = [{ value: selectedEntityObj.id, label: selectedEntityObj.entity_name }];
+
+        if (brokerRole === 'Both') {
+            setIsLoadingBrokerParties(false);
+            // Auto-populate both broker fields with entity
+            setSellerBrokerOptions(entityOption);
+            setBuyerBrokerOptions(entityOption);
+            setSellerBroker(entityId);
+            setBuyerBroker(entityId);
+            setSellerBrokerRep('');
+            setBuyerBrokerRep('');
+            setIsSellerBrokerDisabled(true);
+            setIsBuyerBrokerDisabled(true);
+            setIsSellerBrokerRepDisabled(false);
+            setIsBuyerBrokerRepDisabled(false);
+
+            // Fetch both broker representatives from entity
+            dispatch(getSellerBrokerRepresentativesRequest({ entityId }));
+            dispatch(getBuyerBrokerRepresentativesRequest({ entityId }));
+        } else if (brokerRole === 'Seller') {
+            // Auto-populate seller broker with entity, buyer broker from active Broker parties API
+            setSellerBrokerOptions(entityOption);
+            setSellerBroker(entityId);
+            setSellerBrokerRep('');
+            setIsSellerBrokerDisabled(true);
+            setIsSellerBrokerRepDisabled(false);
+            dispatch(getSellerBrokerRepresentativesRequest({ entityId }));
+
+            setBuyerBroker('');
+            setBuyerBrokerRep('');
+            setBuyerBrokerOptions([]);
+            setIsBuyerBrokerDisabled(false);
+            setIsBuyerBrokerRepDisabled(false);
+            dispatch(resetBuyerBrokerRepresentatives());
+
+            fetchBrokerParties('buyer', requestId);
+        } else if (brokerRole === 'Buyer') {
+            // Auto-populate buyer broker with entity, seller broker from active Broker parties API
+            setBuyerBrokerOptions(entityOption);
+            setBuyerBroker(entityId);
+            setBuyerBrokerRep('');
+            setIsBuyerBrokerDisabled(true);
+            setIsBuyerBrokerRepDisabled(false);
+            dispatch(getBuyerBrokerRepresentativesRequest({ entityId }));
+
+            setSellerBroker('');
+            setSellerBrokerRep('');
+            setSellerBrokerOptions([]);
+            setIsSellerBrokerDisabled(false);
+            setIsSellerBrokerRepDisabled(false);
+            dispatch(resetSellerBrokerRepresentatives());
+
+            fetchBrokerParties('seller', requestId);
+        }
+    }, [activeTab, entities, tradingEntities, dispatch, fetchBrokerParties]);
+
     // Handle Entity Selection - Auto-populate based on tab
     const handleEntityChange = (entityId) => {
         setSelectedEntity(entityId);
 
-        if (activeTab === '2') {
+        if (activeTab === '1' && brokerFor) {
+            applyBrokerSelection(entityId, brokerFor);
+        } else if (activeTab === '2') {
             // Seller Tab: Auto-populate seller with entity, buyer from party dropdown
             const selectedEntityObj = entities.find(e => e.id === entityId);
             if (selectedEntityObj) {
@@ -680,57 +939,130 @@ const CreateNewContract = () => {
     // Handle Broker For Change - Auto-populate broker fields
     const handleBrokerForChange = (value) => {
         setBrokerFor(value);
-
-        if (!selectedEntity || activeTab !== '1') return;
-
-        const selectedEntityObj = entities.find(e => e.id === selectedEntity);
-        if (!selectedEntityObj) return;
-
-        if (value === 'Both') {
-            // Auto-populate both broker fields with entity
-            setSellerBrokerOptions([{ value: selectedEntityObj.id, label: selectedEntityObj.entity_name }]);
-            setBuyerBrokerOptions([{ value: selectedEntityObj.id, label: selectedEntityObj.entity_name }]);
-            setSellerBroker(selectedEntity);
-            setBuyerBroker(selectedEntity);
-            setIsSellerBrokerDisabled(true);
-            setIsBuyerBrokerDisabled(true);
-
-            // Fetch both broker representatives from entity
-            dispatch(getSellerBrokerRepresentativesRequest({ entityId: selectedEntity }));
-            dispatch(getBuyerBrokerRepresentativesRequest({ entityId: selectedEntity }));
-        } else if (value === 'Seller') {
-            // Auto-populate seller broker with entity, buyer broker from party dropdown
-            setSellerBrokerOptions([{ value: selectedEntityObj.id, label: selectedEntityObj.entity_name }]);
-            setBuyerBrokerOptions(partyOptions);
-            setSellerBroker(selectedEntity);
-            setIsSellerBrokerDisabled(true);
-            setBuyerBroker('');
-            setIsBuyerBrokerDisabled(false);
-
-            dispatch(getSellerBrokerRepresentativesRequest({ entityId: selectedEntity }));
-            dispatch(resetBuyerBrokerRepresentatives());
-        } else if (value === 'Buyer') {
-            // Auto-populate buyer broker with entity, seller broker from party dropdown
-            setBuyerBrokerOptions([{ value: selectedEntityObj.id, label: selectedEntityObj.entity_name }]);
-            setSellerBrokerOptions(partyOptions);
-            setBuyerBroker(selectedEntity);
-            setIsBuyerBrokerDisabled(true);
-            setSellerBroker('');
-            setIsSellerBrokerDisabled(false);
-
-            dispatch(getBuyerBrokerRepresentativesRequest({ entityId: selectedEntity }));
-            dispatch(resetSellerBrokerRepresentatives());
-        }
+        applyBrokerSelection(selectedEntity, value);
     };
 
-    // Handle Seller Change - Fetch representatives
+    // Resolve selected seller's company_id from party/entity data
+    const getSelectedSellerCompanyId = useCallback((sellerIdOverride) => {
+        const activeSellerId = sellerIdOverride !== undefined ? sellerIdOverride : seller;
+        if (!activeSellerId) return null;
+
+        const partyObj =
+            traderParties.find(p => String(p.entity_id) === String(activeSellerId)) ||
+            (parties || []).find(p => String(p.entity_id) === String(activeSellerId));
+        const entityObj =
+            (entities || []).find(e => String(e.id) === String(activeSellerId)) ||
+            tradingEntities.find(e => String(e.id) === String(activeSellerId));
+
+        const sellerCompanyId =
+            partyObj?.entity?.company_id ??
+            partyObj?.company_id ??
+            partyObj?.party_company_id ??
+            entityObj?.company_id ??
+            null;
+
+        console.log('[SELLER COMPANY ID RESOLVED]', {
+            sellerId: activeSellerId,
+            sellerCompanyId,
+            partyKeys: partyObj ? Object.keys(partyObj) : [],
+            entityCompanyId: partyObj?.entity?.company_id,
+            partyCompanyId: partyObj?.company_id,
+        });
+
+        return sellerCompanyId;
+    }, [seller, traderParties, parties, entities, tradingEntities]);
+
+    // Fetch filtered Quality Rebate Schedules for selected seller company_id & commodity_id
+    const fetchFilteredSchedules = useCallback(async (commodityId, index) => {
+        const sellerCompanyId = getSelectedSellerCompanyId();
+        if (!sellerCompanyId || !commodityId) {
+            console.warn('[QUALITY SCHEDULE FILTER] Missing required params:', { sellerCompanyId, commodityId });
+            setCommodities(prev => prev.map((c, idx) => (
+                idx === index ? { ...c, qualityScheduleOptions: [], isLoadingSchedules: false } : c
+            )));
+            return;
+        }
+
+        const nextRequestId = (scheduleRequestIdsRef.current[index] || 0) + 1;
+        scheduleRequestIdsRef.current[index] = nextRequestId;
+
+        setCommodities(prev => prev.map((c, idx) => (
+            idx === index ? { ...c, isLoadingSchedules: true } : c
+        )));
+
+        try {
+            const response = await filterQualityRebateSchedulesApi({
+                company_id: sellerCompanyId,
+                commodity_id: commodityId,
+            });
+            console.log('[QUALITY SCHEDULE FILTER RESPONSE] Status:', response?.status, 'URL:', response?.config?.url, 'Params:', JSON.stringify(response?.config?.params || {}));
+            console.log('[QUALITY SCHEDULE FILTER DATA]', JSON.stringify(response?.data, null, 2));
+
+            if (scheduleRequestIdsRef.current[index] !== nextRequestId) return;
+
+            const data = response?.data;
+            let list = [];
+            if (data) {
+                if (data.data && Array.isArray(data.data.schedules)) {
+                    list = data.data.schedules;
+                } else if (Array.isArray(data.schedules)) {
+                    list = data.schedules;
+                } else if (Array.isArray(data.data)) {
+                    list = data.data;
+                } else if (Array.isArray(data)) {
+                    list = data;
+                }
+            }
+
+            const mapped = list.map(s => ({
+                value: s.id,
+                label: s.schedule_name || s.name || `Schedule ${s.id}`,
+            }));
+
+            setCommodities(prev => prev.map((c, idx) => (
+                idx === index ? { ...c, qualityScheduleOptions: mapped, isLoadingSchedules: false } : c
+            )));
+        } catch (error) {
+            if (scheduleRequestIdsRef.current[index] !== nextRequestId) return;
+            console.error('[QUALITY SCHEDULE FILTER ERROR]', error.response?.data || error.message);
+            setCommodities(prev => prev.map((c, idx) => (
+                idx === index ? { ...c, qualityScheduleOptions: [], isLoadingSchedules: false } : c
+            )));
+        }
+    }, [getSelectedSellerCompanyId]);
+
+    // Handle Seller Change - Fetch representatives & seller's commodities
     const handleSellerChange = (sellerId) => {
         setSeller(sellerId);
         setSellerRep('');
         dispatch(resetSellerRepresentatives());
 
+        // Clear seller-dependent commodity selections & quality rebate schedules when seller changes
+        Object.keys(scheduleRequestIdsRef.current).forEach(key => {
+            scheduleRequestIdsRef.current[key] = (scheduleRequestIdsRef.current[key] || 0) + 1;
+        });
+        setCommodities(prev => prev.map(c => ({
+            ...c,
+            commodity: '',
+            subcategory: '',
+            variety: '',
+            subcategoryOptions: [],
+            varietyOptions: [],
+            qualityRebateScheduleId: '',
+            qualityScheduleOptions: [],
+            isLoadingSchedules: false,
+        })));
+
         if (sellerId) {
             dispatch(getSellerRepresentativesRequest({ entityId: sellerId }));
+            const sellerCompanyId = getSelectedSellerCompanyId(sellerId);
+            if (sellerCompanyId) {
+                dispatch(getCategoriesRequest(sellerCompanyId));
+            } else {
+                setCommodityOptions([]);
+            }
+        } else {
+            setCommodityOptions([]);
         }
     };
 
@@ -769,16 +1101,23 @@ const CreateNewContract = () => {
 
     // Handle Commodity Change - Fetch subcategories (for multiple commodities)
     const handleCommodityChange = (categoryId, index) => {
+        const shouldReloadSchedules = commodities[index]?.specificationRebate === 'QualityAndRebateScheduleList';
         const updatedCommodities = [...commodities];
         updatedCommodities[index].commodity = categoryId;
         updatedCommodities[index].subcategory = '';
         updatedCommodities[index].variety = '';
+        updatedCommodities[index].qualityRebateScheduleId = '';
         updatedCommodities[index].subcategoryOptions = [];
         updatedCommodities[index].varietyOptions = [];
+        updatedCommodities[index].qualityScheduleOptions = [];
+        updatedCommodities[index].isLoadingSchedules = false;
         setCommodities(updatedCommodities);
 
         if (categoryId) {
             dispatch(getSubcategoriesRequest(categoryId));
+            if (shouldReloadSchedules) {
+                fetchFilteredSchedules(categoryId, index);
+            }
         }
     };
 
@@ -820,11 +1159,18 @@ const CreateNewContract = () => {
 
     // Handle Specification Change - Reset conditional fields
     const handleSpecificationChange = (value, index) => {
+        const selectedCommodityId = commodities[index]?.commodity;
         const updatedCommodities = [...commodities];
         updatedCommodities[index].specificationRebate = value;
         updatedCommodities[index].qualityRebateScheduleId = '';
+        updatedCommodities[index].qualityScheduleOptions = [];
+        updatedCommodities[index].isLoadingSchedules = false;
         updatedCommodities[index].specFilePath = '';
         setCommodities(updatedCommodities);
+
+        if (value === 'QualityAndRebateScheduleList' && selectedCommodityId) {
+            fetchFilteredSchedules(selectedCommodityId, index);
+        }
     };
 
     // Add new commodity
@@ -838,12 +1184,14 @@ const CreateNewContract = () => {
             qualityRebateScheduleId: '',
             specFilePath: '',
             quantity: '',
-            quantityUnit: '',
-            quantityTolerance: '',
+            quantityUnit: 'Metric Ton',
+            quantityTolerance: '5',
             price: '',
-            pricePer: '',
+            pricePer: 'Quintal',
             subcategoryOptions: [],
             varietyOptions: [],
+            qualityScheduleOptions: [],
+            isLoadingSchedules: false,
         };
         setCommodities([...commodities, newCommodity]);
     };
@@ -865,6 +1213,23 @@ const CreateNewContract = () => {
         // Reset incoterm if current value is not valid for new transportation mode
         if (value === 'Truck' && incoterm && !['Ex-Work', 'FOR'].includes(incoterm)) {
             setIncoterm('');
+            setDeliveryBasis('');
+            setFinalQuantityQuality('');
+        }
+    };
+
+    // Handle Incoterm Change - Auto-fill Delivery Basis & Place for Final Qty & Quality
+    const handleIncotermChange = (value) => {
+        setIncoterm(value);
+        if (value === 'Ex-Work') {
+            setDeliveryBasis('Loading');
+            setFinalQuantityQuality('Origin');
+        } else if (value === 'FOR') {
+            setDeliveryBasis('Unloading');
+            setFinalQuantityQuality('Destination');
+        } else if (!value) {
+            setDeliveryBasis('');
+            setFinalQuantityQuality('');
         }
     };
 
@@ -893,7 +1258,8 @@ const CreateNewContract = () => {
     const [missingItems, setMissingItems] = useState([]);
 
     useEffect(() => {
-        if (!entitiesLoading && !partiesLoading && !commodityLoading) {
+        if (!hasDispatchedInitialCheck) return;
+        if (!entitiesLoading && !partiesLoading && !commodityLoading && !schedulesLoading) {
             const missing = [];
 
             // 1. Profile Check
@@ -940,16 +1306,26 @@ const CreateNewContract = () => {
                 });
             }
 
+            console.log('[PREREQUISITE CHECK]', {
+                entitiesCount: entities ? entities.length : 0,
+                partiesCount: parties ? parties.length : 0,
+                categoriesCount: categories ? categories.length : 0,
+                missing: missing.map(m => m.type),
+            });
+
             if (missing.length > 0) {
                 setMissingItems(missing);
                 setShowPrerequisiteModal(true);
             } else {
                 setShowPrerequisiteModal(false);
             }
+            setHasDispatchedInitialCheck(false);
+            setIsInitialChecking(false);
         }
-    }, [entities, parties, categories, authUser, entitiesLoading, partiesLoading, commodityLoading]);
+    }, [hasDispatchedInitialCheck, entities, parties, categories, authUser, entitiesLoading, partiesLoading, commodityLoading, schedulesLoading]);
 
     const navigateToPrereq = (route) => {
+        shouldRecheckOnFocusRef.current = true;
         setShowPrerequisiteModal(false);
         navigation.navigate(route);
     };
@@ -984,6 +1360,19 @@ const CreateNewContract = () => {
         }
         return '';
     }, [deliveryFrom, deliveryTo]);
+
+    // Exclude already-selected Buyer from Seller dropdown and vice versa
+    const availableSellerOptions = useMemo(() => {
+        const base = activeTab === '1' ? traderPartyOptions : sellerOptions;
+        if (!buyer) return base;
+        return base.filter(opt => String(opt.value) !== String(buyer));
+    }, [activeTab, traderPartyOptions, sellerOptions, buyer]);
+
+    const availableBuyerOptions = useMemo(() => {
+        const base = activeTab === '1' ? traderPartyOptions : buyerOptions;
+        if (!seller) return base;
+        return base.filter(opt => String(opt.value) !== String(seller));
+    }, [activeTab, traderPartyOptions, buyerOptions, seller]);
 
     // Validation Logic
     const validateSection = (index) => {
@@ -1039,27 +1428,505 @@ const CreateNewContract = () => {
     const isSectionCompleted = (index) => validateSection(index);
     const isSectionError = (index) => !!errorSections[index];
 
-    // Toggle Section
+    // Smooth step navigation (freely jump to any step without blocking)
+    const goToStep = useCallback((targetIndex) => {
+        setActiveSection(targetIndex);
+        if (scrollViewRef.current) {
+            scrollViewRef.current.scrollTo({ y: 0, animated: true });
+        }
+        stepFadeAnim.setValue(0.35);
+        stepTranslateY.setValue(10);
+        Animated.parallel([
+            Animated.timing(stepFadeAnim, {
+                toValue: 1,
+                duration: 240,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }),
+            Animated.timing(stepTranslateY, {
+                toValue: 0,
+                duration: 240,
+                easing: Easing.out(Easing.cubic),
+                useNativeDriver: true,
+            }),
+        ]).start();
+    }, [stepFadeAnim, stepTranslateY]);
+
+    // Toggle Section (kept compatible)
     const toggleSection = (index) => {
-        LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-        setActiveSection(activeSection === index ? null : index);
+        goToStep(index);
     };
+
+    // Reset only the specified step's fields
+    const handleResetStep = useCallback((stepIndex) => {
+        setErrorSections(prev => ({ ...prev, [stepIndex]: false }));
+        if (stepIndex === 0) {
+            setSelectedEntity('');
+            setBrokerFor('');
+            setSellerBroker('');
+            setSellerBrokerRep('');
+            setBuyerBroker('');
+            setBuyerBrokerRep('');
+            setSellerBrokerOptions([]);
+            setBuyerBrokerOptions([]);
+            setIsSellerBrokerDisabled(false);
+            setIsSellerBrokerRepDisabled(false);
+            setIsBuyerBrokerDisabled(false);
+            setIsBuyerBrokerRepDisabled(false);
+            dispatch(resetSellerBrokerRepresentatives());
+            dispatch(resetBuyerBrokerRepresentatives());
+        } else if (stepIndex === 2) {
+            setSeller('');
+            setSellerRep('');
+            setBuyer('');
+            setBuyerRep('');
+            setSellerBroker('');
+            setSellerBrokerRep('');
+            setBuyerBroker('');
+            setBuyerBrokerRep('');
+            setSellerBrokerageAmount('');
+            setSellerBrokerageUnit('');
+            setBuyerBrokerageAmount('');
+            setBuyerBrokerageUnit('');
+            setIsSellerDisabled(false);
+            setIsSellerRepDisabled(false);
+            setIsBuyerDisabled(false);
+            setIsBuyerRepDisabled(false);
+            setIsSellerBrokerDisabled(false);
+            setIsSellerBrokerRepDisabled(false);
+            setIsBuyerBrokerDisabled(false);
+            setIsBuyerBrokerRepDisabled(false);
+            dispatch(resetAllRepresentatives());
+        } else if (stepIndex === 3) {
+            setCommodities([{
+                id: 1,
+                commodity: '',
+                subcategory: '',
+                variety: '',
+                specificationRebate: '',
+                qualityRebateScheduleId: '',
+                specFilePath: '',
+                quantity: '',
+                quantityUnit: '',
+                quantityTolerance: '',
+                price: '',
+                pricePer: '',
+                subcategoryOptions: [],
+                varietyOptions: [],
+                qualityScheduleOptions: [],
+                isLoadingSchedules: false,
+            }]);
+        } else if (stepIndex === 4) {
+            setIncoterm('');
+            setOrigin('');
+            setDestination('');
+            setOriginSuggestions([]);
+            setDestinationSuggestions([]);
+            setOriginLatitude(null);
+            setOriginLongitude(null);
+            setDestinationLatitude(null);
+            setDestinationLongitude(null);
+            setDeliveryFrom(format(new Date(), 'yyyy-MM-dd'));
+            setDeliveryTo(format(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'));
+            setDeliveryBasis('');
+            setFinalQuantityQuality('');
+        } else if (stepIndex === 5) {
+            setPaymentTerm('');
+            setFreeTime('');
+            setFreeTimePer('');
+            setDemurrage('');
+            setDemurragePer('');
+            setOtherTerms('');
+        }
+    }, [dispatch]);
+
+    // Helper to reset all form fields locally without touching master APIs
+    const clearAllFormFields = useCallback(() => {
+        setErrorSections({});
+        setSelectedEntity('');
+        setBrokerFor('');
+        setTransportation('Truck');
+        setSeller('');
+        setSellerRep('');
+        setBuyer('');
+        setBuyerRep('');
+        setSellerBroker('');
+        setSellerBrokerRep('');
+        setBuyerBroker('');
+        setBuyerBrokerRep('');
+        setSellerBrokerageAmount('');
+        setSellerBrokerageUnit('quintal');
+        setBuyerBrokerageAmount('');
+        setBuyerBrokerageUnit('quintal');
+        setIsSellerDisabled(false);
+        setIsSellerRepDisabled(false);
+        setIsBuyerDisabled(false);
+        setIsBuyerRepDisabled(false);
+        setIsSellerBrokerDisabled(false);
+        setIsSellerBrokerRepDisabled(false);
+        setIsBuyerBrokerDisabled(false);
+        setIsBuyerBrokerRepDisabled(false);
+        setSellerBrokerOptions([]);
+        setBuyerBrokerOptions([]);
+        setCommodities([{
+            id: 1,
+            commodity: '',
+            subcategory: '',
+            variety: '',
+            specificationRebate: '',
+            qualityRebateScheduleId: '',
+            specFilePath: '',
+            quantity: '',
+            quantityUnit: 'Metric Ton',
+            quantityTolerance: '5',
+            price: '',
+            pricePer: 'Quintal',
+            subcategoryOptions: [],
+            varietyOptions: [],
+            qualityScheduleOptions: [],
+            isLoadingSchedules: false,
+        }]);
+        setIncoterm('');
+        setOrigin('');
+        setDestination('');
+        setOriginSuggestions([]);
+        setDestinationSuggestions([]);
+        setOriginLatitude(null);
+        setOriginLongitude(null);
+        setDestinationLatitude(null);
+        setDestinationLongitude(null);
+        setDeliveryFrom(format(new Date(), 'yyyy-MM-dd'));
+        setDeliveryTo(format(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), 'yyyy-MM-dd'));
+        setDeliveryBasis('');
+        setFinalQuantityQuality('');
+        setPaymentTerm('');
+        setFreeTime('');
+        setFreeTimePer('');
+        setDemurrage('');
+        setDemurragePer('');
+        setOtherTerms('');
+        dispatch(resetAllRepresentatives());
+        goToStep(0);
+    }, [dispatch, goToStep]);
+
+    // Apply saved draft fields cleanly into state
+    const applyDraftData = useCallback((d) => {
+        if (!d || typeof d !== 'object') return;
+        if (d.selectedEntity !== undefined) setSelectedEntity(d.selectedEntity);
+        if (d.brokerFor !== undefined) setBrokerFor(d.brokerFor);
+        if (d.transportationType !== undefined) setTransportation(d.transportationType);
+        if (d.seller !== undefined) setSeller(d.seller);
+        if (d.sellerRep !== undefined) setSellerRep(d.sellerRep);
+        if (d.buyer !== undefined) setBuyer(d.buyer);
+        if (d.buyerRep !== undefined) setBuyerRep(d.buyerRep);
+        if (d.sellerBroker !== undefined) setSellerBroker(d.sellerBroker);
+        if (d.sellerBrokerRep !== undefined) setSellerBrokerRep(d.sellerBrokerRep);
+        if (d.buyerBroker !== undefined) setBuyerBroker(d.buyerBroker);
+        if (d.buyerBrokerRep !== undefined) setBuyerBrokerRep(d.buyerBrokerRep);
+        if (d.sellerBrokerageAmount !== undefined) setSellerBrokerageAmount(d.sellerBrokerageAmount);
+        if (d.sellerBrokerageUnit !== undefined) setSellerBrokerageUnit(d.sellerBrokerageUnit);
+        if (d.buyerBrokerageAmount !== undefined) setBuyerBrokerageAmount(d.buyerBrokerageAmount);
+        if (d.buyerBrokerageUnit !== undefined) setBuyerBrokerageUnit(d.buyerBrokerageUnit);
+        if (Array.isArray(d.commodities) && d.commodities.length > 0) setCommodities(d.commodities);
+        if (d.incoterm !== undefined) setIncoterm(d.incoterm);
+        if (d.origin !== undefined) setOrigin(d.origin);
+        if (d.destination !== undefined) setDestination(d.destination);
+        if (d.originLatitude !== undefined) setOriginLatitude(d.originLatitude);
+        if (d.originLongitude !== undefined) setOriginLongitude(d.originLongitude);
+        if (d.destinationLatitude !== undefined) setDestinationLatitude(d.destinationLatitude);
+        if (d.destinationLongitude !== undefined) setDestinationLongitude(d.destinationLongitude);
+        if (d.deliveryFrom !== undefined) setDeliveryFrom(d.deliveryFrom);
+        if (d.deliveryTo !== undefined) setDeliveryTo(d.deliveryTo);
+        if (d.deliveryBasis !== undefined) setDeliveryBasis(d.deliveryBasis);
+        if (d.finalQuantityQuality !== undefined) setFinalQuantityQuality(d.finalQuantityQuality);
+        if (d.paymentTerm !== undefined) setPaymentTerm(d.paymentTerm);
+        if (d.freeTime !== undefined) setFreeTime(d.freeTime);
+        if (d.freeTimePer !== undefined) setFreeTimePer(d.freeTimePer);
+        if (d.demurrage !== undefined) setDemurrage(d.demurrage);
+        if (d.demurragePer !== undefined) setDemurragePer(d.demurragePer);
+        if (d.otherTerms !== undefined) setOtherTerms(d.otherTerms);
+        if (d.activeSection !== undefined && WIZARD_STEP_ORDER.includes(d.activeSection)) {
+            goToStep(d.activeSection);
+        }
+        if (d.selectedEntity) {
+            fetchTradingEntities();
+        }
+        if (d.seller || d.buyer) {
+            fetchTraderParties();
+        }
+        if (d.seller) {
+            dispatch(getSellerRepresentativesRequest({ entityId: d.seller }));
+        }
+        if (d.buyer) {
+            dispatch(getBuyerRepresentativesRequest({ entityId: d.buyer }));
+        }
+        if (d.sellerBroker) {
+            dispatch(getSellerBrokerRepresentativesRequest({ entityId: d.sellerBroker }));
+        }
+        if (d.buyerBroker) {
+            dispatch(getBuyerBrokerRepresentativesRequest({ entityId: d.buyerBroker }));
+        }
+    }, [goToStep, fetchTradingEntities, fetchTraderParties, dispatch]);
+
+    // Helper to detect whether the user has actually entered any contract data
+    const checkHasDraftContent = useCallback((d) => {
+        if (!d || typeof d !== 'object') return false;
+        const textFields = [
+            d.selectedEntity, d.brokerFor, d.seller, d.sellerRep, d.buyer, d.buyerRep,
+            d.sellerBroker, d.sellerBrokerRep, d.buyerBroker, d.buyerBrokerRep,
+            d.sellerBrokerageAmount, d.buyerBrokerageAmount,
+            d.incoterm, d.origin, d.destination, d.deliveryBasis, d.finalQuantityQuality,
+            d.paymentTerm, d.freeTime, d.demurrage, d.otherTerms,
+        ];
+        if (textFields.some((val) => val !== '' && val !== null && val !== undefined)) {
+            return true;
+        }
+        if (Array.isArray(d.commodities)) {
+            if (d.commodities.length > 1) return true;
+            return d.commodities.some((c) => (
+                c && Boolean(
+                    c.commodity || c.subcategory || c.variety ||
+                    c.specificationRebate || c.qualityRebateScheduleId ||
+                    c.specFilePath || c.quantity || c.price
+                )
+            ));
+        }
+        return false;
+    }, []);
+
+    // Build current draft snapshot
+    const buildDraftPayload = useCallback(() => ({
+        savedAt: new Date().toISOString(),
+        activeSection,
+        selectedEntity,
+        brokerFor,
+        transportationType,
+        seller,
+        sellerRep,
+        buyer,
+        buyerRep,
+        sellerBroker,
+        sellerBrokerRep,
+        buyerBroker,
+        buyerBrokerRep,
+        sellerBrokerageAmount,
+        sellerBrokerageUnit,
+        buyerBrokerageAmount,
+        buyerBrokerageUnit,
+        commodities,
+        incoterm,
+        origin,
+        destination,
+        originLatitude,
+        originLongitude,
+        destinationLatitude,
+        destinationLongitude,
+        deliveryFrom,
+        deliveryTo,
+        deliveryBasis,
+        finalQuantityQuality,
+        paymentTerm,
+        freeTime,
+        freeTimePer,
+        demurrage,
+        demurragePer,
+        otherTerms,
+    }), [
+        activeSection, selectedEntity, brokerFor, transportationType,
+        seller, sellerRep, buyer, buyerRep, sellerBroker, sellerBrokerRep,
+        buyerBroker, buyerBrokerRep, sellerBrokerageAmount, sellerBrokerageUnit,
+        buyerBrokerageAmount, buyerBrokerageUnit, commodities, incoterm,
+        origin, destination, originLatitude, originLongitude,
+        destinationLatitude, destinationLongitude, deliveryFrom, deliveryTo,
+        deliveryBasis, finalQuantityQuality, paymentTerm, freeTime,
+        freeTimePer, demurrage, demurragePer, otherTerms,
+    ]);
+
+    // Auto-restore saved draft for this user until manually cleared or logged out
+    useEffect(() => {
+        if (hasAutoRestoredDraftRef.current) return;
+        hasAutoRestoredDraftRef.current = true;
+
+        AsyncStorage.getItem(draftStorageKey)
+            .then((raw) => {
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object') {
+                    setHasSavedDraft(true);
+                    applyDraftData(parsed);
+                }
+            })
+            .catch((err) => {
+                console.warn('[DRAFT AUTO-RESTORE ERROR]', err?.message);
+            })
+            .finally(() => {
+                // Allow auto-save only after initial restore check completes
+                setTimeout(() => {
+                    draftRestoreDoneRef.current = true;
+                }, 0);
+            });
+    }, [draftStorageKey, applyDraftData]);
+
+    // Auto-save draft whenever user fills/edits any field so Back / Refresh never loses data
+    useEffect(() => {
+        const payload = buildDraftPayload();
+        const hasContent = checkHasDraftContent(payload);
+        latestDraftRef.current = payload;
+        hasDraftContentRef.current = hasContent;
+
+        if (!draftRestoreDoneRef.current) return;
+        if (suppressAutoSaveRef.current) {
+            if (hasContent) {
+                suppressAutoSaveRef.current = false;
+            } else {
+                return;
+            }
+        }
+        if (!hasContent) return;
+
+        if (autoSaveTimerRef.current) {
+            clearTimeout(autoSaveTimerRef.current);
+        }
+        autoSaveTimerRef.current = setTimeout(() => {
+            AsyncStorage.setItem(draftStorageKey, JSON.stringify(payload))
+                .then(() => {
+                    setHasSavedDraft(true);
+                })
+                .catch((err) => {
+                    console.warn('[DRAFT AUTO-SAVE ERROR]', err?.message);
+                });
+        }, 400);
+
+        return () => {
+            if (autoSaveTimerRef.current) {
+                clearTimeout(autoSaveTimerRef.current);
+            }
+        };
+    }, [buildDraftPayload, checkHasDraftContent, draftStorageKey]);
+
+    // Flush any pending draft immediately when navigating away (Back / tab switch)
+    useFocusEffect(
+        useCallback(() => {
+            return () => {
+                if (autoSaveTimerRef.current) {
+                    clearTimeout(autoSaveTimerRef.current);
+                    autoSaveTimerRef.current = null;
+                }
+                if (
+                    draftRestoreDoneRef.current &&
+                    !suppressAutoSaveRef.current &&
+                    hasDraftContentRef.current &&
+                    latestDraftRef.current
+                ) {
+                    AsyncStorage.setItem(draftStorageKey, JSON.stringify(latestDraftRef.current)).catch(() => {});
+                }
+            };
+        }, [draftStorageKey])
+    );
+
+    // Pull-to-refresh: ALWAYS keep/save entered data and refresh master lists
+    const handlePullToRefresh = useCallback(async () => {
+        setPullRefreshing(true);
+        try {
+            const payload = buildDraftPayload();
+            if (checkHasDraftContent(payload)) {
+                await AsyncStorage.setItem(draftStorageKey, JSON.stringify(payload));
+                setHasSavedDraft(true);
+            } else {
+                const rawDraft = await AsyncStorage.getItem(draftStorageKey);
+                if (rawDraft) {
+                    const parsed = JSON.parse(rawDraft);
+                    setHasSavedDraft(true);
+                    applyDraftData(parsed);
+                }
+            }
+            dispatch(getAllPartiesRequest());
+            dispatch(getAllEntitiesRequest());
+            dispatch(getAllSchedulesRequest());
+            dispatch(getCategoriesRequest());
+        } catch (err) {
+            console.warn('[PULL REFRESH ERROR]', err?.message);
+        } finally {
+            setTimeout(() => setPullRefreshing(false), 600);
+        }
+    }, [buildDraftPayload, checkHasDraftContent, draftStorageKey, applyDraftData, dispatch]);
+
+    // Manually unfill / clear saved draft and all fields
+    const executeClearDraftAndForm = useCallback(async () => {
+        suppressAutoSaveRef.current = true;
+        hasDraftContentRef.current = false;
+        latestDraftRef.current = null;
+        if (autoSaveTimerRef.current) {
+            clearTimeout(autoSaveTimerRef.current);
+            autoSaveTimerRef.current = null;
+        }
+        try {
+            await AsyncStorage.removeItem(draftStorageKey);
+        } catch (err) {
+            console.warn('[DRAFT CLEAR ERROR]', err?.message);
+        }
+        setHasSavedDraft(false);
+        clearAllFormFields();
+    }, [draftStorageKey, clearAllFormFields]);
+
+    const handlePromptClearDraft = useCallback(() => {
+        showAlert(
+            hasSavedDraft ? 'Remove Saved Draft?' : 'Clear Form?',
+            hasSavedDraft
+                ? 'Are you sure you want to unsave and remove all entered contract data?'
+                : 'This will clear all entered fields.',
+            'confirm',
+            executeClearDraftAndForm,
+            { confirmText: 'Yes, Clear', cancelText: 'Keep Saved' },
+        );
+    }, [hasSavedDraft, executeClearDraftAndForm]);
+
+    // Save current contract progress locally as a draft (persists until logout or manual clear)
+    const handleSaveDraft = useCallback(async () => {
+        setIsSavingDraft(true);
+        try {
+            const draftPayload = buildDraftPayload();
+            suppressAutoSaveRef.current = false;
+            await AsyncStorage.setItem(draftStorageKey, JSON.stringify(draftPayload));
+            setHasSavedDraft(true);
+            showAlert('Draft Saved', 'Saved locally until you clear it or log out.', 'success');
+        } catch (err) {
+            console.error('[DRAFT SAVE ERROR]', err?.message);
+            showAlert('Error', 'Failed to save draft. Please try again.', 'error');
+        } finally {
+            setIsSavingDraft(false);
+        }
+    }, [buildDraftPayload, draftStorageKey]);
+
+    // Bookmark icon toggle:
+    // - Saved (filled) -> ask confirmation before unsaving & clearing all fields
+    // - Unsaved (outlined) -> save draft immediately
+    const handleBookmarkPress = useCallback(() => {
+        if (hasSavedDraft) {
+            handlePromptClearDraft();
+        } else {
+            handleSaveDraft();
+        }
+    }, [hasSavedDraft, handlePromptClearDraft, handleSaveDraft]);
 
     // Handle Next
     const handleNext = () => {
         const currentIndex = activeSection !== null ? activeSection : 0;
+
+        if (currentIndex === 6) {
+            handleSubmit();
+            return;
+        }
+
         const isValid = validateSection(currentIndex);
 
         if (isValid) {
             setErrorSections(prev => ({ ...prev, [currentIndex]: false }));
-
-            if (currentIndex < 5) {
-                const nextIndex = (currentIndex + 1) === 1 ? 2 : (currentIndex + 1);
-                toggleSection(nextIndex);
-            } else {
-                // Submit contract
-                handleSubmit();
-            }
+            const orderPos = WIZARD_STEP_ORDER.indexOf(currentIndex);
+            const nextIndex = orderPos >= 0 && orderPos < WIZARD_STEP_ORDER.length - 1
+                ? WIZARD_STEP_ORDER[orderPos + 1]
+                : 6;
+            goToStep(nextIndex);
         } else {
             setErrorSections(prev => ({ ...prev, [currentIndex]: true }));
             showAlert('Validation Error', 'Please complete all required fields before proceeding', 'warning');
@@ -1068,11 +1935,102 @@ const CreateNewContract = () => {
 
     // Handle Back
     const handleBack = () => {
-        if (activeSection > 0) {
-            const prevIndex = (activeSection - 1) === 1 ? 0 : (activeSection - 1);
-            toggleSection(prevIndex);
+        const orderPos = WIZARD_STEP_ORDER.indexOf(activeSection);
+        if (orderPos > 0) {
+            goToStep(WIZARD_STEP_ORDER[orderPos - 1]);
         }
     };
+
+    // Helper to resolve dropdown labels for the live Summary step
+    const getOptionLabel = (options, val) => {
+        if (!val) return '';
+        const match = (options || []).find(opt => String(opt.value) === String(val) || opt === val);
+        if (!match) return '';
+        return typeof match === 'object' ? (match.label || '') : String(match);
+    };
+
+    const completedStepCount = REQUIRED_STEP_INDICES.filter(idx => validateSection(idx)).length;
+
+    const wizardSteps = [
+        { index: 0, stepNumber: 1, label: 'Entity', subtitle: 'Your company', completed: isSectionCompleted(0), error: isSectionError(0) },
+        { index: 2, stepNumber: 2, label: 'Parties', subtitle: 'Seller & Buyer', completed: isSectionCompleted(2), error: isSectionError(2) },
+        { index: 3, stepNumber: 3, label: 'Commodity', subtitle: 'Items & price', completed: isSectionCompleted(3), error: isSectionError(3) },
+        { index: 4, stepNumber: 4, label: 'Delivery', subtitle: 'Route & dates', completed: isSectionCompleted(4), error: isSectionError(4) },
+        { index: 5, stepNumber: 5, label: 'Financials', subtitle: 'Payment terms', completed: isSectionCompleted(5), error: isSectionError(5) },
+        { index: 6, stepNumber: 6, label: 'Summary', subtitle: 'Review & submit', completed: completedStepCount === REQUIRED_STEP_INDICES.length, error: false, isSummary: true },
+    ];
+
+    const summarySections = [
+        {
+            key: 'entity',
+            stepIndex: 0,
+            title: 'Entity & Role',
+            icon: 'layers',
+            completed: isSectionCompleted(0),
+            rows: [
+                { label: 'Trading Entity', value: getOptionLabel(entityOptions, selectedEntity) || getOptionLabel(tradingEntities.map(e => ({ value: e.id, label: e.entity_name })), selectedEntity) },
+                { label: 'Broker For', value: brokerFor },
+            ],
+        },
+        {
+            key: 'parties',
+            stepIndex: 2,
+            title: 'Parties & Brokers',
+            icon: 'users',
+            completed: isSectionCompleted(2),
+            rows: [
+                { label: 'Seller', value: getOptionLabel(traderPartyOptions.length ? traderPartyOptions : partyOptions, seller) },
+                { label: "Seller's Rep", value: getOptionLabel(sellerRepOptions, sellerRep) },
+                { label: 'Buyer', value: getOptionLabel(traderPartyOptions.length ? traderPartyOptions : partyOptions, buyer) },
+                { label: "Buyer's Rep", value: getOptionLabel(buyerRepOptions, buyerRep) },
+                { label: "Seller's Broker", value: getOptionLabel(sellerBrokerOptions, sellerBroker) },
+                { label: 'Buyer Broker', value: getOptionLabel(buyerBrokerOptions, buyerBroker) },
+                ...(sellerBrokerageAmount ? [{ label: 'Seller Brokerage', value: `${sellerBrokerageAmount} ${sellerBrokerageUnit || ''}`.trim() }] : []),
+                ...(buyerBrokerageAmount ? [{ label: 'Buyer Brokerage', value: `${buyerBrokerageAmount} ${buyerBrokerageUnit || ''}`.trim() }] : []),
+            ],
+        },
+        {
+            key: 'commodity',
+            stepIndex: 3,
+            title: `Commodity (${commodities.length})`,
+            icon: 'box',
+            completed: isSectionCompleted(3),
+            rows: commodities.flatMap((comm, idx) => ([
+                { label: `Item ${idx + 1}`, value: getOptionLabel(commodityOptions, comm.commodity) },
+                { label: 'Subcategory', value: getOptionLabel(comm.subcategoryOptions, comm.subcategory) },
+                { label: 'Variety', value: getOptionLabel(comm.varietyOptions, comm.variety) },
+                { label: 'Quantity', value: comm.quantity ? `${comm.quantity} ${comm.quantityUnit || ''}`.trim() : '' },
+                { label: 'Price', value: comm.price ? `₹${comm.price} / ${comm.pricePer || '-'}` : '' },
+                { label: 'Spec / Rebate', value: comm.specificationRebate === 'QualityAndRebateScheduleList' ? getOptionLabel(comm.qualityScheduleOptions, comm.qualityRebateScheduleId) || 'Quality Schedule' : comm.specificationRebate },
+            ])),
+        },
+        {
+            key: 'delivery',
+            stepIndex: 4,
+            title: 'Delivery Details',
+            icon: 'map-pin',
+            completed: isSectionCompleted(4),
+            rows: [
+                { label: 'Incoterm', value: incoterm },
+                { label: 'Origin', value: origin },
+                { label: 'Destination', value: destination },
+                { label: 'Delivery Period', value: deliveryFrom && deliveryTo ? `${deliveryFrom} → ${deliveryTo}` : '' },
+                { label: 'Delivery Basis', value: deliveryBasis },
+                { label: 'Final Qty & Quality', value: finalQuantityQuality },
+            ],
+        },
+        {
+            key: 'financials',
+            stepIndex: 5,
+            title: 'Payment & Terms',
+            icon: 'credit-card',
+            completed: isSectionCompleted(5),
+            rows: [
+                { label: 'Payment Term', value: paymentTerm },
+                ...(otherTerms ? [{ label: 'Other Terms', value: otherTerms }] : []),
+            ],
+        },
+    ];
 
     // Handle Submit
     const handleSubmit = () => {
@@ -1149,73 +2107,119 @@ const CreateNewContract = () => {
 
     return (
         <SafeAreaView style={{ flex: 1, backgroundColor: '#FAFAFA' }}>
-            <Header titleLeft leftIcon={'back'} title={'Create New Contract'} />
-            <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
-                <ScrollView contentContainerStyle={{ paddingBottom: 150, paddingHorizontal: 20, paddingTop: 25 }}>
-
-                    {/* Premium Header - Broker Contract Mode */}
-                    <View style={{ marginBottom: 25 }}>
-                        <View style={{
-                            backgroundColor: COLORS.white,
-                            borderRadius: SIZES.radius_md,
-                            padding: 20,
-                            ...GlobalStyleSheet.shadow,
-                            alignItems: 'center'
-                        }}>
-                            <View style={{
-                                width: 50,
-                                height: 50,
-                                borderRadius: 25,
-                                backgroundColor: COLORS.primaryLight,
-                                justifyContent: 'center',
-                                alignItems: 'center',
-                                marginBottom: 15
-                            }}>
-                                <Feather name="briefcase" size={24} color={COLORS.primary} />
-                            </View>
-                            <Text style={{ ...FONTS.h4, color: COLORS.title, marginBottom: 5 }}>Broker Contract</Text>
-                            <Text style={{ ...FONTS.font, color: COLORS.text, textAlign: 'center' }}>
-                                Create a new contract as a Broker. Fill in the details below.
-                            </Text>
-                        </View>
-                    </View>
-
-                    {/* Show form sections only when tab is selected (always true now) */}
-                    {activeTab && (
-                        <>
-                            {/* Section 1: Entity & Broker Selection */}
-                            <AccordionItem
-                                title="Which Entity do you want to use.."
-                                index={0}
-                                stepNumber={1}
-                                expanded={activeSection === 0}
-                                completed={isSectionCompleted(0)}
-                                error={isSectionError(0)}
-                                onToggle={toggleSection}
+            <Header
+                titleLeft
+                leftIcon={'back'}
+                title={'Create Contract'}
+                rightActions={
+                    !isInitialChecking && (
+                        <View style={styles.headerActions}>
+                            <TouchableOpacity
+                                activeOpacity={0.75}
+                                onPress={handleBookmarkPress}
+                                disabled={isSavingDraft}
+                                accessibilityLabel={hasSavedDraft ? 'Unsave and clear draft' : 'Save as draft'}
+                                style={[
+                                    styles.headerIconBtn,
+                                    hasSavedDraft && styles.headerIconBtnActive,
+                                ]}
                             >
-                                <BottomSheetDropdown
-                                    icon={<Feather name="layers" size={18} color={COLORS.primary} />}
-                                    label="Select Your Entity"
-                                    required={true}
-                                    placeholder="Select entity..."
-                                    value={selectedEntity}
-                                    options={entityOptions}
-                                    onSelect={handleEntityChange}
-                                />
+                                {isSavingDraft ? (
+                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                ) : (
+                                    <FontAwesome
+                                        name={hasSavedDraft ? 'bookmark' : 'bookmark-o'}
+                                        size={16}
+                                        color={hasSavedDraft ? COLORS.primary : COLORS.title}
+                                    />
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    )
+                }
+            />
+            {isInitialChecking ? (
+                <ModernLoader
+                    title="Checking Contract Setup..."
+                    subtitle="Verifying your entities, parties & commodities"
+                    iconName="briefcase"
+                    checks={[
+                        { label: 'Entities', done: hasDispatchedInitialCheck && !entitiesLoading },
+                        { label: 'Parties', done: hasDispatchedInitialCheck && !partiesLoading },
+                        { label: 'Commodities', done: hasDispatchedInitialCheck && !commodityLoading },
+                    ]}
+                />
+            ) : (
+                <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1 }}>
+                    {/* Minimal Horizontal Stepper */}
+                    {activeTab && (
+                        <ContractWizardHeader
+                            steps={wizardSteps}
+                            activeStepIndex={activeSection}
+                            onStepPress={goToStep}
+                        />
+                    )}
 
-                                <BottomSheetDropdown
-                                    icon={<Feather name="users" size={18} color={COLORS.info} />}
-                                    label="You are Broker for"
-                                    required={activeTab === '1'}
-                                    placeholder="Select..."
-                                    value={brokerFor}
-                                    options={brokerForOptions}
-                                    onSelect={handleBrokerForChange}
-                                />
-                            </AccordionItem>
+                    <ScrollView
+                        ref={scrollViewRef}
+                        contentContainerStyle={{ paddingBottom: 100 + insets.bottom, paddingHorizontal: 15, paddingTop: 14 }}
+                        keyboardShouldPersistTaps="handled"
+                        showsVerticalScrollIndicator={false}
+                        refreshControl={
+                            <RefreshControl
+                                refreshing={pullRefreshing}
+                                onRefresh={handlePullToRefresh}
+                                colors={[COLORS.primary]}
+                                tintColor={COLORS.primary}
+                            />
+                        }
+                    >
 
-                            {/* Section 2: Transportation */}
-                            {/*
+                        {/* Animated Active Step Content */}
+                        {activeTab && (
+                            <Animated.View
+                                style={{
+                                    opacity: stepFadeAnim,
+                                    transform: [{ translateY: stepTranslateY }],
+                                }}
+                            >
+                                {/* Section 1: Entity & Broker Selection */}
+                                <AccordionItem
+                                    title="Select Entity & Role"
+                                    subtitle="Choose your trading entity and broker role"
+                                    index={0}
+                                    stepNumber={1}
+                                    expanded={activeSection === 0}
+                                    completed={isSectionCompleted(0)}
+                                    error={isSectionError(0)}
+                                    onToggle={toggleSection}
+                                    onResetStep={() => handleResetStep(0)}
+                                >
+                                    <BottomSheetDropdown
+                                        icon={<Feather name="layers" size={18} color={COLORS.primary} />}
+                                        label="Trading Entity"
+                                        required={true}
+                                        placeholder="Select entity..."
+                                        value={selectedEntity}
+                                        options={entityOptions}
+                                        onSelect={handleEntityChange}
+                                        onOpen={fetchTradingEntities}
+                                        loading={isLoadingTradingEntities}
+                                    />
+
+                                    <BottomSheetDropdown
+                                        icon={<Feather name="users" size={18} color={COLORS.info} />}
+                                        label="You are Broker for"
+                                        required={activeTab === '1'}
+                                        placeholder="Select..."
+                                        value={brokerFor}
+                                        options={brokerForOptions}
+                                        onSelect={handleBrokerForChange}
+                                    />
+                                </AccordionItem>
+
+                                {/* Section 2: Transportation */}
+                                {/*
                             <AccordionItem
                                 title="Transportation Mode"
                                 index={1}
@@ -1236,537 +2240,546 @@ const CreateNewContract = () => {
                             </AccordionItem>
                             */}
 
-                            {/* Section 3: Parties Details */}
-                            <AccordionItem
-                                title="Parties Details"
-                                index={2}
-                                stepNumber={2}
-                                expanded={activeSection === 2}
-                                completed={isSectionCompleted(2)}
-                                error={isSectionError(2)}
-                                onToggle={toggleSection}
-                            >
-                                <SubSectionHeader icon={<Feather name="users" size={16} color={COLORS.white} />} title="Seller & Buyer" />
-                                <BottomSheetDropdown
-                                    icon={<Feather name="user" size={18} color={COLORS.primary} />}
-                                    label="Seller"
-                                    required={true}
-                                    placeholder="Select seller..."
-                                    value={seller}
-                                    options={activeTab === '1' ? partyOptions : sellerOptions}
-                                    onSelect={handleSellerChange}
-                                    disabled={isSellerDisabled}
-                                />
-
-                                {isFetchingSellerRep ? (
-                                    <View style={{ marginTop: 15, alignItems: 'center' }}>
-                                        <ActivityIndicator size="small" color={COLORS.primary} />
-                                    </View>
-                                ) : (
+                                {/* Section 3: Parties Details */}
+                                <AccordionItem
+                                    title="Parties Details"
+                                    subtitle="Select seller, buyer, brokers & representatives"
+                                    index={2}
+                                    stepNumber={2}
+                                    expanded={activeSection === 2}
+                                    completed={isSectionCompleted(2)}
+                                    error={isSectionError(2)}
+                                    onToggle={toggleSection}
+                                    onResetStep={() => handleResetStep(2)}
+                                >
+                                    <SubSectionHeader icon={<Feather name="users" size={16} color={COLORS.white} />} title="Seller & Buyer" />
                                     <BottomSheetDropdown
-                                        icon={<Feather name="user-check" size={18} color={COLORS.primary} />}
-                                        label="Seller's Representative"
+                                        icon={<Feather name="user" size={18} color={COLORS.primary} />}
+                                        label="Seller"
                                         required={true}
-                                        placeholder="Select representative..."
-                                        value={sellerRep}
-                                        options={sellerRepOptions}
-                                        onSelect={setSellerRep}
-                                        disabled={isSellerRepDisabled}
+                                        placeholder="Select seller..."
+                                        value={seller}
+                                        options={availableSellerOptions}
+                                        onSelect={handleSellerChange}
+                                        disabled={isSellerDisabled}
+                                        onOpen={activeTab === '1' ? fetchTraderParties : undefined}
+                                        loading={activeTab === '1' ? isLoadingTraderParties : false}
                                     />
-                                )}
 
-                                <BottomSheetDropdown
-                                    icon={<Feather name="user" size={18} color={COLORS.success} />}
-                                    label="Buyer"
-                                    required={true}
-                                    placeholder="Select buyer..."
-                                    value={buyer}
-                                    options={activeTab === '1' ? partyOptions : buyerOptions}
-                                    onSelect={handleBuyerChange}
-                                    disabled={isBuyerDisabled}
-                                />
+                                    {isFetchingSellerRep ? (
+                                        <View style={{ marginTop: 15, alignItems: 'center' }}>
+                                            <ActivityIndicator size="small" color={COLORS.primary} />
+                                        </View>
+                                    ) : (
+                                        <BottomSheetDropdown
+                                            icon={<Feather name="user-check" size={18} color={COLORS.primary} />}
+                                            label="Seller's Representative"
+                                            required={true}
+                                            placeholder="Select representative..."
+                                            value={sellerRep}
+                                            options={sellerRepOptions}
+                                            onSelect={setSellerRep}
+                                            disabled={isSellerRepDisabled}
+                                        />
+                                    )}
 
-                                {isFetchingBuyerRep ? (
-                                    <View style={{ marginTop: 15, alignItems: 'center' }}>
-                                        <ActivityIndicator size="small" color={COLORS.primary} />
-                                    </View>
-                                ) : (
                                     <BottomSheetDropdown
-                                        icon={<Feather name="user-check" size={18} color={COLORS.success} />}
-                                        label="Buyer's Representative"
+                                        icon={<Feather name="user" size={18} color={COLORS.success} />}
+                                        label="Buyer"
                                         required={true}
-                                        placeholder="Select representative..."
-                                        value={buyerRep}
-                                        options={buyerRepOptions}
-                                        onSelect={setBuyerRep}
-                                        disabled={isBuyerRepDisabled}
+                                        placeholder="Select buyer..."
+                                        value={buyer}
+                                        options={availableBuyerOptions}
+                                        onSelect={handleBuyerChange}
+                                        disabled={isBuyerDisabled}
+                                        onOpen={activeTab === '1' ? fetchTraderParties : undefined}
+                                        loading={activeTab === '1' ? isLoadingTraderParties : false}
                                     />
-                                )}
 
-                                {activeTab === '1' && (
-                                    <>
-                                        <SubSectionHeader icon={<Feather name="briefcase" size={16} color={COLORS.white} />} title="Broker Details" />
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="briefcase" size={18} color={COLORS.warning} />}
-                                            label="Seller's Broker"
-                                            required={true}
-                                            placeholder="Select broker..."
-                                            value={sellerBroker}
-                                            options={sellerBrokerOptions}
-                                            onSelect={handleSellerBrokerChange}
-                                            disabled={isSellerBrokerDisabled}
-                                        />
-
-                                        {isFetchingSellerBrokerRep ? (
-                                            <View style={{ marginTop: 15, alignItems: 'center' }}>
-                                                <ActivityIndicator size="small" color={COLORS.primary} />
-                                            </View>
-                                        ) : (
-                                            <BottomSheetDropdown
-                                                icon={<Feather name="user-check" size={18} color={COLORS.warning} />}
-                                                label="Seller's Broker Representative"
-                                                required={true}
-                                                placeholder="Select representative..."
-                                                value={sellerBrokerRep}
-                                                options={sellerBrokerRepOptions}
-                                                onSelect={setSellerBrokerRep}
-                                                disabled={isSellerBrokerRepDisabled}
-                                            />
-                                        )}
-
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="briefcase" size={18} color={COLORS.secondary} />}
-                                            label="Buyer Broker"
-                                            required={true}
-                                            placeholder="Select broker..."
-                                            value={buyerBroker}
-                                            options={buyerBrokerOptions}
-                                            onSelect={handleBuyerBrokerChange}
-                                            disabled={isBuyerBrokerDisabled}
-                                        />
-
-                                        {isFetchingBuyerBrokerRep ? (
-                                            <View style={{ marginTop: 15, alignItems: 'center' }}>
-                                                <ActivityIndicator size="small" color={COLORS.primary} />
-                                            </View>
-                                        ) : (
-                                            <BottomSheetDropdown
-                                                icon={<Feather name="user-check" size={18} color={COLORS.secondary} />}
-                                                label="Buyer Broker Representative"
-                                                required={true}
-                                                placeholder="Select representative..."
-                                                value={buyerBrokerRep}
-                                                options={buyerBrokerRepOptions}
-                                                onSelect={setBuyerBrokerRep}
-                                                disabled={isBuyerBrokerRepDisabled}
-                                            />
-                                        )}
-
-                                        <View style={{ marginBottom: 15 }}>
-                                            <SubSectionHeader icon={<Feather name="dollar-sign" size={16} color={COLORS.white} />} title="Brokerage Details" />
-                                            <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Seller Brokerage Amount" />
-                                            <CustomInput
-                                                placeholder="Enter seller brokerage amount..."
-                                                value={sellerBrokerageAmount}
-                                                onChangeText={setSellerBrokerageAmount}
-                                                keyboardType="numeric"
-                                            />
+                                    {isFetchingBuyerRep ? (
+                                        <View style={{ marginTop: 15, alignItems: 'center' }}>
+                                            <ActivityIndicator size="small" color={COLORS.primary} />
                                         </View>
-
+                                    ) : (
                                         <BottomSheetDropdown
-                                            icon={<Feather name="percent" size={18} color={COLORS.success} />}
-                                            label="Seller Brokerage Unit"
-                                            placeholder="Select unit..."
-                                            value={sellerBrokerageUnit}
-                                            options={brokerageUnitOptions}
-                                            onSelect={setSellerBrokerageUnit}
+                                            icon={<Feather name="user-check" size={18} color={COLORS.success} />}
+                                            label="Buyer's Representative"
+                                            required={true}
+                                            placeholder="Select representative..."
+                                            value={buyerRep}
+                                            options={buyerRepOptions}
+                                            onSelect={setBuyerRep}
+                                            disabled={isBuyerRepDisabled}
                                         />
+                                    )}
 
-                                        <View style={{ marginBottom: 15 }}>
-                                            <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Buyer Brokerage Amount" />
-                                            <CustomInput
-                                                placeholder="Enter buyer brokerage amount..."
-                                                value={buyerBrokerageAmount}
-                                                onChangeText={setBuyerBrokerageAmount}
-                                                keyboardType="numeric"
+                                    {activeTab === '1' && (
+                                        <>
+                                            <SubSectionHeader icon={<Feather name="briefcase" size={16} color={COLORS.white} />} title="Broker Details" />
+                                            {isLoadingBrokerParties && brokerFor === 'Buyer' ? (
+                                                <View style={{ marginTop: 15, alignItems: 'center' }}>
+                                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                                </View>
+                                            ) : (
+                                                <BottomSheetDropdown
+                                                    icon={<Feather name="briefcase" size={18} color={COLORS.warning} />}
+                                                    label="Seller's Broker"
+                                                    required={true}
+                                                    placeholder="Select broker..."
+                                                    value={sellerBroker}
+                                                    options={sellerBrokerOptions}
+                                                    onSelect={handleSellerBrokerChange}
+                                                    disabled={isSellerBrokerDisabled}
+                                                />
+                                            )}
+
+                                            {isFetchingSellerBrokerRep ? (
+                                                <View style={{ marginTop: 15, alignItems: 'center' }}>
+                                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                                </View>
+                                            ) : (
+                                                <BottomSheetDropdown
+                                                    icon={<Feather name="user-check" size={18} color={COLORS.warning} />}
+                                                    label="Seller's Broker Representative"
+                                                    required={true}
+                                                    placeholder="Select representative..."
+                                                    value={sellerBrokerRep}
+                                                    options={sellerBrokerRepOptions}
+                                                    onSelect={setSellerBrokerRep}
+                                                    disabled={isSellerBrokerRepDisabled}
+                                                />
+                                            )}
+
+                                            {isLoadingBrokerParties && brokerFor === 'Seller' ? (
+                                                <View style={{ marginTop: 15, alignItems: 'center' }}>
+                                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                                </View>
+                                            ) : (
+                                                <BottomSheetDropdown
+                                                    icon={<Feather name="briefcase" size={18} color={COLORS.secondary} />}
+                                                    label="Buyer Broker"
+                                                    required={true}
+                                                    placeholder="Select broker..."
+                                                    value={buyerBroker}
+                                                    options={buyerBrokerOptions}
+                                                    onSelect={handleBuyerBrokerChange}
+                                                    disabled={isBuyerBrokerDisabled}
+                                                />
+                                            )}
+
+                                            {isFetchingBuyerBrokerRep ? (
+                                                <View style={{ marginTop: 15, alignItems: 'center' }}>
+                                                    <ActivityIndicator size="small" color={COLORS.primary} />
+                                                </View>
+                                            ) : (
+                                                <BottomSheetDropdown
+                                                    icon={<Feather name="user-check" size={18} color={COLORS.secondary} />}
+                                                    label="Buyer Broker Representative"
+                                                    required={true}
+                                                    placeholder="Select representative..."
+                                                    value={buyerBrokerRep}
+                                                    options={buyerBrokerRepOptions}
+                                                    onSelect={setBuyerBrokerRep}
+                                                    disabled={isBuyerBrokerRepDisabled}
+                                                />
+                                            )}
+
+                                            <View style={{ marginBottom: 15 }}>
+                                                <SubSectionHeader icon={<Feather name="dollar-sign" size={16} color={COLORS.white} />} title="Brokerage Details" />
+                                                <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Seller Brokerage Amount" />
+                                                <CustomInput
+                                                    placeholder="Enter seller brokerage amount..."
+                                                    value={sellerBrokerageAmount}
+                                                    onChangeText={setSellerBrokerageAmount}
+                                                    keyboardType="numeric"
+                                                />
+                                            </View>
+
+                                            <BottomSheetDropdown
+                                                icon={<Feather name="percent" size={18} color={COLORS.success} />}
+                                                label="Seller Brokerage Unit"
+                                                placeholder="Select unit..."
+                                                value={sellerBrokerageUnit}
+                                                options={brokerageUnitOptions}
+                                                onSelect={setSellerBrokerageUnit}
                                             />
-                                        </View>
 
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="percent" size={18} color={COLORS.success} />}
-                                            label="Buyer Brokerage Unit"
-                                            placeholder="Select unit..."
-                                            value={buyerBrokerageUnit}
-                                            options={brokerageUnitOptions}
-                                            onSelect={setBuyerBrokerageUnit}
-                                        />
-                                    </>
-                                )}
-                            </AccordionItem>
+                                            <View style={{ marginBottom: 15 }}>
+                                                <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Buyer Brokerage Amount" />
+                                                <CustomInput
+                                                    placeholder="Enter buyer brokerage amount..."
+                                                    value={buyerBrokerageAmount}
+                                                    onChangeText={setBuyerBrokerageAmount}
+                                                    keyboardType="numeric"
+                                                />
+                                            </View>
 
-                            {/* Section 4: Commodity Details */}
-                            <AccordionItem
-                                title="Commodity Details"
-                                index={3}
-                                stepNumber={3}
-                                expanded={activeSection === 3}
-                                completed={isSectionCompleted(3)}
-                                error={isSectionError(3)}
-                                onToggle={toggleSection}
-                            >
-                                {commodities.map((comm, commIndex) => (
-                                    <View key={comm.id} style={{ marginBottom: 20 }}>
-                                        {/* Commodity Header with Remove Button */}
-                                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
-                                            <Text style={{ ...FONTS.h6, color: COLORS.title }}>
-                                                Commodity {commIndex + 1}
-                                            </Text>
-                                            {commodities.length > 1 && (
-                                                <TouchableOpacity
-                                                    onPress={() => removeCommodity(commIndex)}
-                                                    style={{
-                                                        padding: 8,
-                                                        backgroundColor: COLORS.redLight,
-                                                        borderRadius: 8
-                                                    }}
-                                                >
-                                                    <Feather name="trash-2" size={18} color={COLORS.danger} />
-                                                </TouchableOpacity>
+                                            <BottomSheetDropdown
+                                                icon={<Feather name="percent" size={18} color={COLORS.success} />}
+                                                label="Buyer Brokerage Unit"
+                                                placeholder="Select unit..."
+                                                value={buyerBrokerageUnit}
+                                                options={brokerageUnitOptions}
+                                                onSelect={setBuyerBrokerageUnit}
+                                            />
+                                        </>
+                                    )}
+                                </AccordionItem>
+
+                                {/* Section 4: Commodity Details */}
+                                <AccordionItem
+                                    title="Commodity Details"
+                                    subtitle="Items, specifications, quantity & pricing"
+                                    index={3}
+                                    stepNumber={3}
+                                    expanded={activeSection === 3}
+                                    completed={isSectionCompleted(3)}
+                                    error={isSectionError(3)}
+                                    onToggle={toggleSection}
+                                    onResetStep={() => handleResetStep(3)}
+                                >
+                                    {commodities.map((comm, commIndex) => (
+                                        <View key={comm.id} style={{ marginBottom: 20 }}>
+                                            {/* Commodity Header with Remove Button */}
+                                            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 15 }}>
+                                                <Text style={{ ...FONTS.h6, color: COLORS.title }}>
+                                                    Commodity {commIndex + 1}
+                                                </Text>
+                                                {commodities.length > 1 && (
+                                                    <TouchableOpacity
+                                                        onPress={() => removeCommodity(commIndex)}
+                                                        style={{
+                                                            padding: 8,
+                                                            backgroundColor: COLORS.redLight,
+                                                            borderRadius: 8
+                                                        }}
+                                                    >
+                                                        <Feather name="trash-2" size={18} color={COLORS.danger} />
+                                                    </TouchableOpacity>
+                                                )}
+                                            </View>
+
+                                            {/* Commodity Selection Section */}
+                                            <BottomSheetDropdown
+                                                icon={<Feather name="box" size={18} color={COLORS.primary} />}
+                                                label="Commodity"
+                                                required={true}
+                                                placeholder="Select commodity..."
+                                                value={comm.commodity}
+                                                options={commodityOptions}
+                                                onSelect={(val) => handleCommodityChange(val, commIndex)}
+                                                onOpen={() => {
+                                                    const sellerCompanyId = getSelectedSellerCompanyId();
+                                                    if (sellerCompanyId) {
+                                                        dispatch(getCategoriesRequest(sellerCompanyId));
+                                                    }
+                                                }}
+                                                loading={commodityLoading}
+                                            />
+
+                                            <BottomSheetDropdown
+                                                icon={<Feather name="grid" size={18} color={COLORS.info} />}
+                                                label="Subcategory"
+                                                required={true}
+                                                placeholder="Select subcategory..."
+                                                value={comm.subcategory}
+                                                options={comm.subcategoryOptions}
+                                                onSelect={(val) => handleSubcategoryChange(val, commIndex)}
+                                                disabled={!comm.commodity}
+                                            />
+
+                                            <BottomSheetDropdown
+                                                icon={<Feather name="tag" size={18} color={COLORS.success} />}
+                                                label="Variety (Jins)"
+                                                required={true}
+                                                placeholder="Select variety..."
+                                                value={comm.variety}
+                                                options={comm.varietyOptions}
+                                                onSelect={(val) => updateCommodityField(commIndex, 'variety', val)}
+                                                disabled={!comm.subcategory}
+                                            />
+
+                                            {/* Divider */}
+                                            <View style={styles.sectionDivider} />
+
+                                            {/* Specification & Rebate Section */}
+                                            <BottomSheetDropdown
+                                                icon={<Feather name="file-text" size={18} color={COLORS.secondary} />}
+                                                label="Specification & Rebate Schedule"
+                                                required={true}
+                                                placeholder="Select option..."
+                                                value={comm.specificationRebate}
+                                                options={specificationOptions}
+                                                onSelect={(val) => handleSpecificationChange(val, commIndex)}
+                                            />
+
+                                            {comm.specificationRebate === 'QualityAndRebateScheduleList' && (
+                                                <BottomSheetDropdown
+                                                    icon={<Feather name="list" size={18} color={COLORS.info} />}
+                                                    label="Select Quality Rebate Schedule"
+                                                    required={true}
+                                                    placeholder="Select schedule..."
+                                                    value={comm.qualityRebateScheduleId}
+                                                    options={comm.qualityScheduleOptions || []}
+                                                    onSelect={(val) => updateCommodityField(commIndex, 'qualityRebateScheduleId', val)}
+                                                    onOpen={() => fetchFilteredSchedules(comm.commodity, commIndex)}
+                                                    loading={!!comm.isLoadingSchedules}
+                                                    disabled={!comm.commodity || !seller}
+                                                />
+                                            )}
+
+                                            {comm.specificationRebate === 'manual' && (
+                                                <View style={{ marginBottom: 15 }}>
+                                                    <LabelWithIcon icon={<Feather name="file-plus" size={18} color={COLORS.primary} />} label="Upload Specification File" required={true} />
+                                                    <TouchableOpacity onPress={() => handleFilePick(commIndex)}>
+                                                        <View pointerEvents="none">
+                                                            <CustomInput
+                                                                placeholder="Select file from gallery..."
+                                                                value={comm.specFilePath ? comm.specFilePath.split('/').pop() : ''}
+                                                                icon={<Feather name="upload" size={20} color={COLORS.text} />}
+                                                                iconPosition="right"
+                                                                editable={false}
+                                                            />
+                                                        </View>
+                                                    </TouchableOpacity>
+                                                </View>
+                                            )}
+
+                                            {/* Divider */}
+                                            <View style={styles.sectionDivider} />
+
+                                            {/* Quantity Section */}
+                                            <View style={{ marginBottom: 15 }}>
+                                                <LabelWithIcon icon={<Feather name="layers" size={18} color={COLORS.primary} />} label="Quantity" required={true} />
+                                                <CustomInput
+                                                    placeholder="Enter quantity..."
+                                                    value={comm.quantity}
+                                                    onChangeText={(val) => updateCommodityField(commIndex, 'quantity', val)}
+                                                    keyboardType="numeric"
+                                                />
+                                            </View>
+
+                                            <BottomSheetDropdown
+                                                icon={<Feather name="minimize-2" size={18} color={COLORS.info} />}
+                                                label="Quantity Unit"
+                                                required={true}
+                                                placeholder="Select unit..."
+                                                value={comm.quantityUnit}
+                                                options={quantityUnitOptions}
+                                                onSelect={(val) => updateCommodityField(commIndex, 'quantityUnit', val)}
+                                            />
+
+                                            <View style={{ marginBottom: 15 }}>
+                                                <LabelWithIcon icon={<Feather name="percent" size={18} color={COLORS.warning} />} label="Quantity Tolerance" required={true} />
+                                                <CustomInput
+                                                    placeholder="Enter tolerance (e.g., 5%)"
+                                                    value={comm.quantityTolerance}
+                                                    onChangeText={(val) => updateCommodityField(commIndex, 'quantityTolerance', val)}
+                                                />
+                                            </View>
+
+                                            {/* Divider */}
+                                            <View style={styles.sectionDivider} />
+
+                                            {/* Price Section */}
+                                            <View style={{ marginBottom: 15 }}>
+                                                <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Price" required={true} />
+                                                <CustomInput
+                                                    placeholder="Enter price..."
+                                                    value={comm.price}
+                                                    onChangeText={(val) => updateCommodityField(commIndex, 'price', val)}
+                                                    keyboardType="numeric"
+                                                />
+                                            </View>
+
+                                            <BottomSheetDropdown
+                                                icon={<Feather name="corner-right-down" size={18} color={COLORS.success} />}
+                                                label="Price Unit"
+                                                required={true}
+                                                placeholder="Select unit..."
+                                                value={comm.pricePer}
+                                                options={pricePerOptions}
+                                                onSelect={(val) => updateCommodityField(commIndex, 'pricePer', val)}
+                                            />
+
+                                            {/* Separator between commodities */}
+                                            {commIndex < commodities.length - 1 && (
+                                                <View style={{
+                                                    height: 2,
+                                                    backgroundColor: '#E0E0E0',
+                                                    marginVertical: 20
+                                                }} />
                                             )}
                                         </View>
+                                    ))}
 
-                                        {/* Commodity Selection Section */}
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="box" size={18} color={COLORS.primary} />}
-                                            label="Commodity"
-                                            required={true}
-                                            placeholder="Select commodity..."
-                                            value={comm.commodity}
-                                            options={commodityOptions}
-                                            onSelect={(val) => handleCommodityChange(val, commIndex)}
-                                        />
-
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="grid" size={18} color={COLORS.info} />}
-                                            label="Subcategory"
-                                            required={true}
-                                            placeholder="Select subcategory..."
-                                            value={comm.subcategory}
-                                            options={comm.subcategoryOptions}
-                                            onSelect={(val) => handleSubcategoryChange(val, commIndex)}
-                                            disabled={!comm.commodity}
-                                        />
-
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="tag" size={18} color={COLORS.success} />}
-                                            label="Variety (Jins)"
-                                            required={true}
-                                            placeholder="Select variety..."
-                                            value={comm.variety}
-                                            options={comm.varietyOptions}
-                                            onSelect={(val) => updateCommodityField(commIndex, 'variety', val)}
-                                            disabled={!comm.subcategory}
-                                        />
-
-                                        {/* Divider */}
-                                        <View style={styles.sectionDivider} />
-
-                                        {/* Specification & Rebate Section */}
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="file-text" size={18} color={COLORS.secondary} />}
-                                            label="Specification & Rebate Schedule"
-                                            required={true}
-                                            placeholder="Select option..."
-                                            value={comm.specificationRebate}
-                                            options={specificationOptions}
-                                            onSelect={(val) => handleSpecificationChange(val, commIndex)}
-                                        />
-
-                                        {comm.specificationRebate === 'QualityAndRebateScheduleList' && (
-                                            <BottomSheetDropdown
-                                                icon={<Feather name="list" size={18} color={COLORS.info} />}
-                                                label="Select Quality Rebate Schedule"
-                                                required={true}
-                                                placeholder="Select schedule..."
-                                                value={comm.qualityRebateScheduleId}
-                                                options={qualityScheduleOptions}
-                                                onSelect={(val) => updateCommodityField(commIndex, 'qualityRebateScheduleId', val)}
-                                            />
-                                        )}
-
-                                        {comm.specificationRebate === 'manual' && (
-                                            <View style={{ marginBottom: 15 }}>
-                                                <LabelWithIcon icon={<Feather name="file-plus" size={18} color={COLORS.primary} />} label="Upload Specification File" required={true} />
-                                                <TouchableOpacity onPress={() => handleFilePick(commIndex)}>
-                                                    <View pointerEvents="none">
-                                                        <CustomInput
-                                                            placeholder="Select file from gallery..."
-                                                            value={comm.specFilePath ? comm.specFilePath.split('/').pop() : ''}
-                                                            icon={<Feather name="upload" size={20} color={COLORS.text} />}
-                                                            iconPosition="right"
-                                                            editable={false}
-                                                        />
-                                                    </View>
-                                                </TouchableOpacity>
-                                            </View>
-                                        )}
-
-                                        {/* Divider */}
-                                        <View style={styles.sectionDivider} />
-
-                                        {/* Quantity Section */}
-                                        <View style={{ marginBottom: 15 }}>
-                                            <LabelWithIcon icon={<Feather name="layers" size={18} color={COLORS.primary} />} label="Quantity" required={true} />
-                                            <CustomInput
-                                                placeholder="Enter quantity..."
-                                                value={comm.quantity}
-                                                onChangeText={(val) => updateCommodityField(commIndex, 'quantity', val)}
-                                                keyboardType="numeric"
-                                            />
-                                        </View>
-
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="minimize-2" size={18} color={COLORS.info} />}
-                                            label="Quantity Unit"
-                                            required={true}
-                                            placeholder="Select unit..."
-                                            value={comm.quantityUnit}
-                                            options={quantityUnitOptions}
-                                            onSelect={(val) => updateCommodityField(commIndex, 'quantityUnit', val)}
-                                        />
-
-                                        <View style={{ marginBottom: 15 }}>
-                                            <LabelWithIcon icon={<Feather name="percent" size={18} color={COLORS.warning} />} label="Quantity Tolerance" required={true} />
-                                            <CustomInput
-                                                placeholder="Enter tolerance (e.g., 5%)"
-                                                value={comm.quantityTolerance}
-                                                onChangeText={(val) => updateCommodityField(commIndex, 'quantityTolerance', val)}
-                                            />
-                                        </View>
-
-                                        {/* Divider */}
-                                        <View style={styles.sectionDivider} />
-
-                                        {/* Price Section */}
-                                        <View style={{ marginBottom: 15 }}>
-                                            <LabelWithIcon icon={<Feather name="dollar-sign" size={18} color={COLORS.success} />} label="Price" required={true} />
-                                            <CustomInput
-                                                placeholder="Enter price..."
-                                                value={comm.price}
-                                                onChangeText={(val) => updateCommodityField(commIndex, 'price', val)}
-                                                keyboardType="numeric"
-                                            />
-                                        </View>
-
-                                        <BottomSheetDropdown
-                                            icon={<Feather name="corner-right-down" size={18} color={COLORS.success} />}
-                                            label="Price Unit"
-                                            required={true}
-                                            placeholder="Select unit..."
-                                            value={comm.pricePer}
-                                            options={pricePerOptions}
-                                            onSelect={(val) => updateCommodityField(commIndex, 'pricePer', val)}
-                                        />
-
-                                        {/* Separator between commodities */}
-                                        {commIndex < commodities.length - 1 && (
-                                            <View style={{
-                                                height: 2,
-                                                backgroundColor: '#E0E0E0',
-                                                marginVertical: 20
-                                            }} />
-                                        )}
-                                    </View>
-                                ))}
-
-                                {/* Add Commodity Button */}
-                                <TouchableOpacity
-                                    onPress={addCommodity}
-                                    style={{
-                                        flexDirection: 'row',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        padding: 15,
-                                        backgroundColor: COLORS.blueLight,
-                                        borderRadius: 10,
-                                        borderWidth: 1,
-                                        borderColor: COLORS.primary,
-                                        borderStyle: 'dashed',
-                                        marginTop: 10,
-                                    }}
-                                >
-                                    <Feather name="plus-circle" size={20} color={COLORS.primary} />
-                                    <Text style={{ ...FONTS.font, color: COLORS.primary, marginLeft: 8, fontWeight: '600' }}>
-                                        Add Another Commodity
-                                    </Text>
-                                </TouchableOpacity>
-                            </AccordionItem>
-
-                            {/* Section 5: Delivery Details */}
-                            <AccordionItem
-                                title=" Logistic  & Delivery "
-                                index={4}
-                                stepNumber={4}
-                                expanded={activeSection === 4}
-                                completed={isSectionCompleted(4)}
-                                error={isSectionError(4)}
-                                onToggle={toggleSection}
-                            >
-
-                                <SubSectionHeader icon={<Feather name="map-pin" size={16} color={COLORS.white} />} title="Origin & Destination" />
-                                <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="map-pin" size={18} color={COLORS.info} />} label="Origin / Loading Location " required={true} />
-                                    <CustomInput
-                                        placeholder="Enter origin..."
-                                        value={origin}
-                                        onChangeText={fetchOriginSuggestions}
-                                    />
-                                    <Text style={{ ...FONTS.fontXs, color: COLORS.textLight, marginTop: -8, marginBottom: 12 }}>Type at least 3 characters to search</Text>
-                                    {originSuggestions.length > 0 && (
-                                        <View style={styles.suggestionsContainer}>
-                                            {originSuggestions.map((item) => (
-                                                <TouchableOpacity
-                                                    key={item.place_id}
-                                                    style={styles.suggestionItem}
-                                                    onPress={() => {
-                                                        setOrigin(item.display_name);
-                                                        setOriginLatitude(item.lat);
-                                                        setOriginLongitude(item.lon);
-                                                        setOriginSuggestions([]);
-                                                    }}
-                                                >
-                                                    <Feather name="map-pin" size={14} color={COLORS.textLight} style={{ marginRight: 8 }} />
-                                                    <Text style={styles.suggestionText} numberOfLines={2}>
-                                                        {item.display_name}
-                                                    </Text>
-                                                </TouchableOpacity>
-                                            ))}
-                                        </View>
-                                    )}
-                                </View>
-
-                                <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="map" size={18} color={COLORS.success} />} label="Destination / Unloading Location " required={true} />
-                                    <CustomInput
-                                        placeholder="Enter destination..."
-                                        value={destination}
-                                        onChangeText={fetchDestinationSuggestions}
-                                    />
-                                    <Text style={{ ...FONTS.fontXs, color: COLORS.textLight, marginTop: -8, marginBottom: 12 }}>Type at least 3 characters to search</Text>
-                                    {destinationSuggestions.length > 0 && (
-                                        <View style={styles.suggestionsContainer}>
-                                            {destinationSuggestions.map((item) => (
-                                                <TouchableOpacity
-                                                    key={item.place_id}
-                                                    style={styles.suggestionItem}
-                                                    onPress={() => {
-                                                        setDestination(item.display_name);
-                                                        setDestinationLatitude(item.lat);
-                                                        setDestinationLongitude(item.lon);
-                                                        setDestinationSuggestions([]);
-                                                    }}
-                                                >
-                                                    <Feather name="map-pin" size={14} color={COLORS.textLight} style={{ marginRight: 8 }} />
-                                                    <Text style={styles.suggestionText} numberOfLines={2}>
-                                                        {item.display_name}
-                                                    </Text>
-                                                </TouchableOpacity>
-                                            ))}
-                                        </View>
-                                    )}
-                                </View>
-
-                                <SubSectionHeader icon={<Feather name="calendar" size={16} color={COLORS.white} />} title="Delivery Period" />
-                                <View style={{ marginTop: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="calendar" size={18} color={COLORS.warning} />} label="Delivery Period From" required={true} />
-                                    <TouchableOpacity onPress={() => openDatePicker('from')}>
-                                        <View pointerEvents="none">
-                                            <CustomInput
-                                                placeholder="Select date..."
-                                                value={deliveryFrom}
-                                                icon={<Feather name="calendar" size={20} color={COLORS.text} />}
-                                                editable={false}
-                                            />
-                                        </View>
-                                    </TouchableOpacity>
-                                </View>
-
-                                <View style={{ marginTop: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="calendar" size={18} color={COLORS.error} />} label="Delivery Period To" required={true} />
-                                    <TouchableOpacity onPress={() => openDatePicker('to')}>
-                                        <View pointerEvents="none">
-                                            <CustomInput
-                                                placeholder="Select date..."
-                                                value={deliveryTo}
-                                                icon={<Feather name="calendar" size={20} color={COLORS.text} />}
-                                                editable={false}
-                                            />
-                                        </View>
-                                    </TouchableOpacity>
-                                </View>
-
-                                {daysDifference !== '' && (
-                                    <View style={{ marginTop: 10, padding: 12, backgroundColor: '#E3F2FD', borderRadius: 8 }}>
-                                        <Text style={{ ...FONTS.font, color: COLORS.primary }}>
-                                            Delivery Period: {daysDifference} day{daysDifference !== 1 ? 's' : ''}
+                                    {/* Add Commodity Button */}
+                                    <TouchableOpacity
+                                        onPress={addCommodity}
+                                        style={{
+                                            flexDirection: 'row',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            padding: 15,
+                                            backgroundColor: COLORS.blueLight,
+                                            borderRadius: 10,
+                                            borderWidth: 1,
+                                            borderColor: COLORS.primary,
+                                            borderStyle: 'dashed',
+                                            marginTop: 10,
+                                        }}
+                                    >
+                                        <Feather name="plus-circle" size={20} color={COLORS.primary} />
+                                        <Text style={{ ...FONTS.font, color: COLORS.primary, marginLeft: 8, fontWeight: '600' }}>
+                                            Add Another Commodity
                                         </Text>
-                                    </View>
-                                )}
+                                    </TouchableOpacity>
+                                </AccordionItem>
 
-                                <SubSectionHeader icon={<Feather name="file-text" size={16} color={COLORS.white} />} title="Incoterm & Delivery Terms" />
-                                <BottomSheetDropdown
-                                    icon={<Feather name="globe" size={18} color={COLORS.primary} />}
-                                    label="Incoterm"
-                                    required={true}
-                                    placeholder="Select incoterm..."
-                                    value={incoterm}
-                                    options={incotermOptions}
-                                    onSelect={setIncoterm}
-                                />
+                                {/* Section 5: Delivery Details */}
+                                <AccordionItem
+                                    title="Logistics & Delivery"
+                                    subtitle="Route, schedule, incoterm & delivery basis"
+                                    index={4}
+                                    stepNumber={4}
+                                    expanded={activeSection === 4}
+                                    completed={isSectionCompleted(4)}
+                                    error={isSectionError(4)}
+                                    onToggle={toggleSection}
+                                    onResetStep={() => handleResetStep(4)}
+                                >
 
-
-                                <BottomSheetDropdown
-                                    icon={<Feather name="anchor" size={18} color={COLORS.primary} />}
-                                    label="Delivery Basis"
-                                    required={true}
-                                    placeholder="Select basis..."
-                                    value={deliveryBasis}
-                                    options={deliveryBasisOptions}
-                                    onSelect={setDeliveryBasis}
-                                />
-
-                                <BottomSheetDropdown
-                                    icon={<Feather name="check-circle" size={18} color={COLORS.success} />}
-                                    label="Final Quantity & Quality at"
-                                    required={true}
-                                    placeholder="Select location..."
-                                    value={finalQuantityQuality}
-                                    options={finalQualityOptions}
-                                    onSelect={setFinalQuantityQuality}
-                                />
-                            </AccordionItem>
-
-                            {/* Section 6: Payment & Terms */}
-                            <AccordionItem
-                                title="Payment & Terms"
-                                index={5}
-                                stepNumber={5}
-                                expanded={activeSection === 5}
-                                completed={isSectionCompleted(5)}
-                                error={isSectionError(5)}
-                                onToggle={toggleSection}
-                            >
-                                <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="credit-card" size={18} color={COLORS.info} />} label="Payment Terms" required={true} />
-                                    <CustomInput
-                                        placeholder="e.g. 100% payment before delivery"
-                                        value={paymentTerm}
-                                        onChangeText={setPaymentTerm}
-                                        multiline
+                                    <SubSectionHeader icon={<Feather name="map-pin" size={16} color={COLORS.white} />} title="Origin & Destination" />
+                                    <RouteLocationFields
+                                        originLabel="Origin / Loading Location"
+                                        originPlaceholder="Enter origin..."
+                                        originValue={origin}
+                                        originRequired={true}
+                                        hasOriginPin={Boolean(originLatitude && originLongitude)}
+                                        originSuggestions={originSuggestions}
+                                        onChangeOrigin={fetchOriginSuggestions}
+                                        onSelectOriginSuggestion={(item) => {
+                                            setOrigin(item.display_name);
+                                            setOriginLatitude(item.lat);
+                                            setOriginLongitude(item.lon);
+                                            setOriginSuggestions([]);
+                                        }}
+                                        onOpenOriginMap={() => {
+                                            setOriginSuggestions([]);
+                                            setMapPickerField('origin');
+                                        }}
+                                        destinationLabel="Destination / Unloading Location"
+                                        destinationPlaceholder="Enter destination..."
+                                        destinationValue={destination}
+                                        destinationRequired={true}
+                                        hasDestinationPin={Boolean(destinationLatitude && destinationLongitude)}
+                                        destinationSuggestions={destinationSuggestions}
+                                        onChangeDestination={fetchDestinationSuggestions}
+                                        onSelectDestinationSuggestion={(item) => {
+                                            setDestination(item.display_name);
+                                            setDestinationLatitude(item.lat);
+                                            setDestinationLongitude(item.lon);
+                                            setDestinationSuggestions([]);
+                                        }}
+                                        onOpenDestinationMap={() => {
+                                            setDestinationSuggestions([]);
+                                            setMapPickerField('destination');
+                                        }}
                                     />
-                                </View>
 
-                                {/*
+                                    <SubSectionHeader icon={<Feather name="calendar" size={16} color={COLORS.white} />} title="Delivery Period" />
+                                    <View style={{ marginTop: 15 }}>
+                                        <LabelWithIcon icon={<Feather name="calendar" size={18} color={COLORS.warning} />} label="Delivery Period From" required={true} />
+                                        <TouchableOpacity onPress={() => openDatePicker('from')}>
+                                            <View pointerEvents="none">
+                                                <CustomInput
+                                                    placeholder="Select date..."
+                                                    value={deliveryFrom}
+                                                    icon={<Feather name="calendar" size={20} color={COLORS.text} />}
+                                                    editable={false}
+                                                />
+                                            </View>
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    <View style={{ marginTop: 15 }}>
+                                        <LabelWithIcon icon={<Feather name="calendar" size={18} color={COLORS.error} />} label="Delivery Period To" required={true} />
+                                        <TouchableOpacity onPress={() => openDatePicker('to')}>
+                                            <View pointerEvents="none">
+                                                <CustomInput
+                                                    placeholder="Select date..."
+                                                    value={deliveryTo}
+                                                    icon={<Feather name="calendar" size={20} color={COLORS.text} />}
+                                                    editable={false}
+                                                />
+                                            </View>
+                                        </TouchableOpacity>
+                                    </View>
+
+                                    {daysDifference !== '' && (
+                                        <View style={{ marginTop: 10, padding: 12, backgroundColor: '#E3F2FD', borderRadius: 8 }}>
+                                            <Text style={{ ...FONTS.font, color: COLORS.primary }}>
+                                                Delivery Period: {daysDifference} day{daysDifference !== 1 ? 's' : ''}
+                                            </Text>
+                                        </View>
+                                    )}
+
+                                    <SubSectionHeader icon={<Feather name="file-text" size={16} color={COLORS.white} />} title="Incoterm & Delivery Terms" />
+                                    <BottomSheetDropdown
+                                        icon={<Feather name="globe" size={18} color={COLORS.primary} />}
+                                        label="Incoterm"
+                                        required={true}
+                                        placeholder="Select incoterm..."
+                                        value={incoterm}
+                                        options={incotermOptions}
+                                        onSelect={handleIncotermChange}
+                                    />
+
+
+                                    <BottomSheetDropdown
+                                        icon={<Feather name="anchor" size={18} color={COLORS.primary} />}
+                                        label="Delivery Basis"
+                                        required={true}
+                                        placeholder="Select basis..."
+                                        value={deliveryBasis}
+                                        options={deliveryBasisOptions}
+                                        onSelect={setDeliveryBasis}
+                                    />
+
+                                    <BottomSheetDropdown
+                                        icon={<Feather name="check-circle" size={18} color={COLORS.success} />}
+                                        label="Final Quantity & Quality at"
+                                        required={true}
+                                        placeholder="Select location..."
+                                        value={finalQuantityQuality}
+                                        options={finalQualityOptions}
+                                        onSelect={setFinalQuantityQuality}
+                                    />
+                                </AccordionItem>
+
+                                {/* Section 6: Payment & Terms */}
+                                <AccordionItem
+                                    title="Payment & Terms"
+                                    subtitle="Financial conditions and additional terms"
+                                    index={5}
+                                    stepNumber={5}
+                                    expanded={activeSection === 5}
+                                    completed={isSectionCompleted(5)}
+                                    error={isSectionError(5)}
+                                    onToggle={toggleSection}
+                                    onResetStep={() => handleResetStep(5)}
+                                >
+                                    <View style={{ marginBottom: 15 }}>
+                                        <LabelWithIcon icon={<Feather name="credit-card" size={18} color={COLORS.info} />} label="Payment Terms" required={true} />
+                                        <CustomInput
+                                            placeholder="e.g. 100% payment before delivery"
+                                            value={paymentTerm}
+                                            onChangeText={setPaymentTerm}
+                                            multiline
+                                        />
+                                    </View>
+
+                                    {/*
                                 <View style={{ marginBottom: 15 }}>
                                     <LabelWithIcon icon={<Feather name="clock" size={18} color={COLORS.info} />} label="Free Time" required={true} />
                                     <CustomInput
@@ -1808,51 +2821,86 @@ const CreateNewContract = () => {
                                 />
                                 */}
 
-                                <View style={{ marginBottom: 15 }}>
-                                    <LabelWithIcon icon={<Feather name="file-text" size={18} color={COLORS.secondary} />} label="Other Terms & Conditions" />
-                                    <CustomInput
-                                        placeholder="Free Time, Demurrage or any other T&C..."
-                                        value={otherTerms}
-                                        onChangeText={setOtherTerms}
-                                        multiline
-                                        numberOfLines={4}
+                                    <View style={{ marginBottom: 15 }}>
+                                        <LabelWithIcon icon={<Feather name="file-text" size={18} color={COLORS.secondary} />} label="Other Terms & Conditions" />
+                                        <CustomInput
+                                            placeholder="Free Time, Demurrage or any other T&C..."
+                                            value={otherTerms}
+                                            onChangeText={setOtherTerms}
+                                            multiline
+                                            numberOfLines={4}
+                                        />
+                                    </View>
+                                </AccordionItem>
+
+                                {/* Step 6: Full Contract Summary */}
+                                {activeSection === 6 && (
+                                    <ContractSummaryStep
+                                        sections={summarySections}
+                                        completedCount={completedStepCount}
+                                        totalRequiredSteps={REQUIRED_STEP_INDICES.length}
+                                        onEditStep={goToStep}
                                     />
-                                </View>
-                            </AccordionItem>
-                        </>
+                                )}
+                            </Animated.View>
+                        )}
+
+                    </ScrollView>
+
+                    {/* Slim Bottom Action Bar */}
+                    {activeTab && (
+                        <View style={[styles.bottomActions, { paddingBottom: 10 + insets.bottom }]}>
+                            {activeSection > 0 && (
+                                <TouchableOpacity
+                                    activeOpacity={0.78}
+                                    onPress={handleBack}
+                                    style={styles.backActionButton}
+                                    disabled={isCreating}
+                                    accessibilityLabel="Previous step"
+                                >
+                                    <Feather name="arrow-left" size={18} color={COLORS.title} />
+                                </TouchableOpacity>
+                            )}
+
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={handleNext}
+                                style={[styles.actionButton, { backgroundColor: COLORS.primary }]}
+                                disabled={isCreating}
+                            >
+                                {isCreating ? (
+                                    <ActivityIndicator size="small" color={COLORS.white} />
+                                ) : (
+                                    <View style={styles.primaryBtnContent}>
+                                        <Text style={styles.primaryBtnText}>
+                                            {activeSection === 6
+                                                ? 'Submit Contract'
+                                                : activeSection === 5
+                                                    ? 'Summary'
+                                                    : `Next: ${NEXT_STEP_LABELS[activeSection] || 'Continue'}`}
+                                        </Text>
+                                        <Feather
+                                            name={activeSection === 6 ? 'check' : 'arrow-right'}
+                                            size={16}
+                                            color={COLORS.white}
+                                        />
+                                    </View>
+                                )}
+                            </TouchableOpacity>
+                        </View>
                     )}
 
-                </ScrollView>
-
-                {/* Bottom Action Buttons - Only show when tab is selected */}
-                {activeTab && (
-                    <View style={[styles.bottomActions, { paddingBottom: 20 + insets.bottom }]}>
-                        <TouchableOpacity
-                            onPress={handleNext}
-                            style={[styles.actionButton, { backgroundColor: COLORS.primary, flex: 1 }]}
-                            disabled={isCreating}
-                        >
-                            {isCreating ? (
-                                <ActivityIndicator size="small" color={COLORS.white} />
-                            ) : (
-                                <Text style={{ ...FONTS.font, fontWeight: '600', color: COLORS.white }}>
-                                    {activeSection === 5 ? 'Submit Contract' : 'Continue'}
-                                </Text>
-                            )}
-                        </TouchableOpacity>
-                    </View>
-                )}
-
-                {/* Date Picker */}
-                {showDatePicker && (
-                    <DateTimePicker
-                        value={dateValue}
-                        mode="date"
-                        display="default"
-                        onChange={onDateChange}
-                    />
-                )}
-            </KeyboardAvoidingView>
+                    {/* Date Picker */}
+                    {showDatePicker && (
+                        <DateTimePicker
+                            value={dateValue}
+                            mode="date"
+                            display="default"
+                            onChange={onDateChange}
+                        />
+                    )}
+                </KeyboardAvoidingView>
+            )}
 
             {/* Prerequisites Modal */}
             <Modal
@@ -1894,7 +2942,7 @@ const CreateNewContract = () => {
                                 Please complete the following requirements to create a contract.
                             </Text>
                         </View>
- 
+
                         <ScrollView style={{ marginBottom: 20, maxHeight: 400 }}>
                             {missingItems.map((item, index) => (
                                 <View key={index} style={{
@@ -1968,18 +3016,37 @@ const CreateNewContract = () => {
                     </View>
                 </View>
             </Modal>
+            {/* Map Location Picker Modal */}
+            <LocationPickerModal
+                visible={mapPickerField !== null}
+                title={mapPickerField === 'destination' ? 'Select Destination Location' : 'Select Origin Location'}
+                initialAddress={mapPickerField === 'destination' ? destination : origin}
+                initialLatitude={mapPickerField === 'destination' ? destinationLatitude : originLatitude}
+                initialLongitude={mapPickerField === 'destination' ? destinationLongitude : originLongitude}
+                onClose={() => setMapPickerField(null)}
+                onConfirm={handleConfirmMapLocation}
+            />
+
             {/* Custom Premium Alert */}
             <CustomAlert
                 visible={alertVisible}
                 title={alertTitle}
                 message={alertMessage}
                 type={alertType}
+                confirmText={alertConfirmText}
+                cancelText={alertCancelText}
                 onConfirm={() => {
                     setAlertVisible(false);
                     if (alertConfirmHandler) {
                         alertConfirmHandler();
                     }
                 }}
+                onCancel={alertType === 'confirm' ? () => {
+                    setAlertVisible(false);
+                    if (alertCancelHandler) {
+                        alertCancelHandler();
+                    }
+                } : undefined}
             />
 
         </SafeAreaView>
@@ -1987,6 +3054,78 @@ const CreateNewContract = () => {
 };
 
 const styles = StyleSheet.create({
+    headerActions: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    headerIconBtn: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: '#F4F5F7',
+        borderWidth: 1,
+        borderColor: '#E6E8EC',
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    headerIconBtnActive: {
+        backgroundColor: COLORS.primaryLight,
+        borderColor: `${COLORS.primary}45`,
+    },
+    stepCard: {
+        backgroundColor: COLORS.white,
+        borderRadius: 16,
+        marginBottom: 14,
+        borderWidth: 1,
+        borderColor: COLORS.borderColorLight,
+        overflow: 'hidden',
+    },
+    stepCardHeader: {
+        paddingHorizontal: 16,
+        paddingTop: 14,
+        paddingBottom: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F4F5F7',
+    },
+    stepCardTitle: {
+        ...FONTS.h6,
+        fontSize: 15,
+        color: COLORS.title,
+    },
+    stepCardSubtitle: {
+        ...FONTS.fontXs,
+        fontSize: 11.5,
+        color: COLORS.label,
+        marginTop: 2,
+    },
+    stepCardBody: {
+        paddingHorizontal: 16,
+        paddingBottom: 16,
+        paddingTop: 2,
+    },
+    backActionButton: {
+        width: 42,
+        height: 42,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#F4F5F7',
+        borderWidth: 1,
+        borderColor: '#E5E7EB',
+    },
+    primaryBtnContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+    },
+    primaryBtnText: {
+        fontSize: 13.5,
+        fontFamily: 'OpenSans-SemiBold',
+        fontWeight: '600',
+        color: COLORS.white,
+    },
     accordionCard: {
         backgroundColor: COLORS.white,
         borderRadius: 12,
@@ -2079,18 +3218,23 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         flexDirection: 'row',
-        padding: 20,
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 10,
+        paddingHorizontal: 15,
+        paddingTop: 10,
         backgroundColor: COLORS.white,
         borderTopWidth: 1,
-        borderTopColor: COLORS.grayLight,
-        elevation: 10,
+        borderTopColor: COLORS.borderColorLight,
+        elevation: 6,
     },
     actionButton: {
-        paddingVertical: 14,
-        borderRadius: 12,
+        height: 40,
+        borderRadius: 10,
+        paddingHorizontal: 18,
+        marginLeft: 'auto',
         alignItems: 'center',
         justifyContent: 'center',
-        elevation: 2,
     },
     sectionDivider: {
         height: 1,

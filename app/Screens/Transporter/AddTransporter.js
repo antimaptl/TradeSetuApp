@@ -10,6 +10,7 @@ import {
 } from '../../store/slices/transporter/transporterSlice';
 import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
+import HeaderActionPill from '../../components/HeaderActionPill';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import FeatherIcon from "react-native-vector-icons/Feather";
 import LinearGradient from 'react-native-linear-gradient';
@@ -291,6 +292,13 @@ const AddTransporter = (props) => {
                 titleLeft
                 leftIcon={'back'}
                 title={'Add Transporter'}
+                rightActions={
+                    <HeaderActionPill
+                        label="All Transporters"
+                        icon="truck"
+                        navigateTo="AllTransporter"
+                    />
+                }
             />
             <View style={{ flex: 1 }}>
                 {/* Search Header */}

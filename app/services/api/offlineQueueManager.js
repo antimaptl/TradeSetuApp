@@ -143,11 +143,22 @@ export const offlineQueueManager = {
 
           console.log(`[offlineQueueManager] Successfully synced ${item.id}`);
         } catch (error) {
-          const isNetworkError = !error.response && (error.message === 'Network Error' || error.code === 'ECONNABORTED');
+          // NOTE: axiosInstance's normalizeError attaches fake status 0 / 408 to error.response
+          // when the request never reached the server, so check status codes explicitly.
+          const errStatus = error.response?.status;
+          const isTransientError =
+            !error.response ||
+            errStatus === 0 ||
+            errStatus === 408 ||
+            errStatus === 502 ||
+            errStatus === 503 ||
+            errStatus === 504 ||
+            error.message === 'Network Error' ||
+            error.code === 'ECONNABORTED';
 
-          if (isNetworkError) {
-            console.warn(`[offlineQueueManager] Network still offline while syncing ${item.id}. Halting queue processing.`);
-            // Keep current item and remaining items in queue
+          if (isTransientError) {
+            console.warn(`[offlineQueueManager] Network/server unavailable while syncing ${item.id}. Halting queue processing.`);
+            // Keep current item and remaining items in queue without burning retryCount
             const currentIndex = queue.indexOf(item);
             remainingQueue.push(...queue.slice(currentIndex));
             break;

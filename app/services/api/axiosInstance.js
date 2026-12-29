@@ -3,7 +3,8 @@ import { Alert } from 'react-native';
 import { tokenStorage } from '../storage/tokenStorage';
 import { API_CONFIG, AUTH_ENDPOINTS } from '../../constants/apiEndpoints';
 import { normalizeError } from '../../helpers/errorHelper';
-import { notifyOffline } from '../../context/NetworkContext';
+import { notifyNetworkError, notifyServerDown, notifyServerUp } from '../../context/NetworkContext';
+import { SERVER_DOWN_STATUS_CODES } from './serverHealth';
 import offlineQueueManager from './offlineQueueManager';
 
 // Base API URL
@@ -88,7 +89,13 @@ axiosInstance.interceptors.request.use(
       }
     }
 
-    const fullUrl = `${config.baseURL || ''}${config.url}`;
+    const queryString = config.params && typeof config.params === 'object' && Object.keys(config.params).length > 0
+      ? `?${Object.entries(config.params)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
+          .join('&')}`
+      : '';
+    const fullUrl = `${config.baseURL || ''}${config.url}${queryString}`;
     console.log(`[AXIOS REQUEST] ${config.method.toUpperCase()} ${fullUrl}`);
     console.log(`[AXIOS HEADERS]`, JSON.stringify(config.headers));
     console.log(`[AXIOS DATA]`, JSON.stringify(config.data));
@@ -111,45 +118,54 @@ axiosInstance.interceptors.request.use(
 axiosInstance.interceptors.response.use(
   (response) => {
     console.log(`[AXIOS RESPONSE SUCCESS] ${response.config.method.toUpperCase()} ${response.config.url} Status: ${response.status}`);
+    notifyServerUp();
     return response;
   },
   async (error) => {
-    console.error(`[AXIOS RESPONSE ERROR] ${error.config?.method?.toUpperCase()} ${error.config?.url} Status: ${error.response?.status} Message: ${error.message}`);
+    const rawStatus = error.response?.status;
+    console.error(`[AXIOS RESPONSE ERROR] ${error.config?.method?.toUpperCase()} ${error.config?.url} Status: ${rawStatus} Message: ${error.message}`);
     if (error.response?.data) {
       console.error(`[AXIOS RESPONSE ERROR DATA]`, JSON.stringify(error.response.data));
     }
 
-    // Trigger offline UI immediately if we get a network error
-    const isNetworkError = !error.response && (error.message === 'Network Error' || error.code === 'ECONNABORTED');
-    if (isNetworkError) {
-      notifyOffline();
-      if (error.config && !error.config.skipOfflineQueue) {
-        offlineQueueManager.enqueueRequest(error.config);
-      }
-    }
-
-    // Alert details to the mobile screen directly
-    // Alert.alert(
-    //   "API Call Failed",
-    //   `Endpoint: ${error.config?.url || 'N/A'}\nStatus: ${error.response?.status || 'No Response'}\nMessage: ${error.message}\nDetails: ${JSON.stringify(error.response?.data || {})}`
-    // );
-
-    // Intercept and normalize the error to make it user-friendly
-    const normalizedError = normalizeError(error);
-    const originalRequest = normalizedError.config;
-
-    // List of auth endpoints that should NEVER trigger a token refresh.
-    // A 401 from login/register means bad credentials, not an expired session.
+    // List of auth endpoints that should NEVER trigger a token refresh or offline queue.
     const AUTH_SKIP_REFRESH_PATHS = [
       AUTH_ENDPOINTS.LOGIN,
       AUTH_ENDPOINTS.REGISTER,
       AUTH_ENDPOINTS.LOGOUT,
       AUTH_ENDPOINTS.REFRESH_TOKEN,
     ];
-    const requestUrl = originalRequest?.url || '';
+    const requestUrl = error.config?.url || '';
     const isAuthEndpoint = AUTH_SKIP_REFRESH_PATHS.some(path =>
       requestUrl.includes(path)
     );
+
+    // Properly distinguish Server Down (502/503/504) vs Network/Timeout vs live HTTP errors
+    const isGatewayDown = SERVER_DOWN_STATUS_CODES.includes(rawStatus);
+    const isNetworkError =
+      !error.response &&
+      (error.message === 'Network Error' ||
+        error.code === 'ECONNABORTED' ||
+        Boolean(error.message?.toLowerCase().includes('timeout')));
+
+    if (isGatewayDown) {
+      notifyServerDown(rawStatus);
+      if (error.config && !error.config.skipOfflineQueue && !isAuthEndpoint) {
+        offlineQueueManager.enqueueRequest(error.config);
+      }
+    } else if (isNetworkError) {
+      notifyNetworkError();
+      if (error.config && !error.config.skipOfflineQueue && !isAuthEndpoint) {
+        offlineQueueManager.enqueueRequest(error.config);
+      }
+    } else if (error.response) {
+      // Backend responded (400/401/403/404/422/500) -> server is alive
+      notifyServerUp();
+    }
+
+    // Intercept and normalize the error to make it user-friendly
+    const normalizedError = normalizeError(error);
+    const originalRequest = normalizedError.config;
 
     // If error is not 401, request was already retried, or it's an auth endpoint → reject immediately
     if (normalizedError.response?.status !== 401 || originalRequest._retry || isAuthEndpoint) {
@@ -201,17 +217,22 @@ axiosInstance.interceptors.response.use(
       originalRequest.headers.Authorization = `Bearer ${accessToken}`;
       return axiosInstance(originalRequest);
     } catch (refreshError) {
+      const refreshStatus = refreshError.response?.status;
       console.error("!!! Refresh Token Error:", refreshError.response?.data || refreshError.message);
       
       // Normalize the refresh token error
       const normalizedRefreshError = normalizeError(refreshError);
-      
-      // Refresh failed - clear tokens and redirect to login
       processQueue(normalizedRefreshError, null);
-      await tokenStorage.clearAll();
 
-      // You can dispatch a logout action here if needed
-      // store.dispatch(logout());
+      // Only clear saved auth tokens on a genuine auth rejection (401/403).
+      // Never wipe valid sessions just because the network dropped or server restarted.
+      if (refreshStatus === 401 || refreshStatus === 403) {
+        await tokenStorage.clearAll();
+      } else if (SERVER_DOWN_STATUS_CODES.includes(refreshStatus)) {
+        notifyServerDown(refreshStatus);
+      } else if (!refreshError.response) {
+        notifyNetworkError();
+      }
 
       return Promise.reject(normalizedRefreshError);
     } finally {

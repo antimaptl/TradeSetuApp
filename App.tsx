@@ -9,14 +9,17 @@ import Routes from './app/Navigations/Route';
 import GlobalAlert from './app/components/Modal/GlobalAlert';
 import { NetworkProvider, useNetwork } from './app/context/NetworkContext';
 import NoInternetConnection from './app/components/NoInternetConnection';
+import ServerUnavailable from './app/components/ServerUnavailable';
+import { COLORS } from './app/constants/theme';
 
 function AppContent() {
-  const { isConnected } = useNetwork();
+  const { status } = useNetwork();
   return (
     <>
       <Routes />
       <GlobalAlert />
-      {!isConnected && <NoInternetConnection />}
+      {status === 'no_internet' && <NoInternetConnection />}
+      {status === 'server_down' && <ServerUnavailable />}
     </>
   );
 }
@@ -27,10 +30,11 @@ export default class App extends Component {
       <SafeAreaProvider>
         <SafeAreaView
           style={{
-            flex: 1
+            flex: 1,
+            backgroundColor: COLORS.backgroundColor,
           }}
         >
-          <StatusBar barStyle="dark-content" backgroundColor="white" />
+          <StatusBar barStyle="dark-content" backgroundColor={COLORS.backgroundColor} />
           <Provider store={store}>
             <PersistGate loading={null} persistor={persistor}>
               <NetworkProvider>

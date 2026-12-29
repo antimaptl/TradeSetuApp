@@ -6,15 +6,17 @@ import { COLORS, FONTS } from '../constants/theme';
 import { useNetwork } from '../context/NetworkContext';
 
 const NoInternetConnection = () => {
-    const { checkConnection, queueCount } = useNetwork();
+    const { checkConnectivity, queueCount } = useNetwork();
     const [isChecking, setIsChecking] = useState(false);
 
     const handleRetry = async () => {
+        if (isChecking) return;
         setIsChecking(true);
-        // Simulate a small delay for better UX feel
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        await checkConnection();
-        setIsChecking(false);
+        try {
+            await checkConnectivity({ manual: true });
+        } finally {
+            setIsChecking(false);
+        }
     };
 
     return (
@@ -25,7 +27,7 @@ const NoInternetConnection = () => {
                 <View style={styles.iconWrapper}>
                     <View style={styles.pulseBg} />
                     <View style={styles.iconCircle}>
-                        <FeatherIcon name="wifi-off" size={48} color={COLORS.primary || '#8E24AA'} />
+                        <FeatherIcon name="wifi-off" size={44} color={COLORS.primary} />
                     </View>
                 </View>
 
@@ -76,25 +78,25 @@ const styles = StyleSheet.create({
         marginBottom: 35,
     },
     iconCircle: {
-        height: 110,
-        width: 110,
-        borderRadius: 55,
-        backgroundColor: '#F3E5F5', // Light purple matching theme
+        height: 104,
+        width: 104,
+        borderRadius: 52,
+        backgroundColor: COLORS.primaryLight,
         justifyContent: 'center',
         alignItems: 'center',
-        elevation: 4,
-        shadowColor: '#8E24AA',
+        elevation: 3,
+        shadowColor: COLORS.primary,
         shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.15,
+        shadowOpacity: 0.14,
         shadowRadius: 8,
     },
     pulseBg: {
         position: 'absolute',
-        height: 130,
-        width: 130,
-        borderRadius: 65,
-        backgroundColor: '#F3E5F5',
-        opacity: 0.5,
+        height: 128,
+        width: 128,
+        borderRadius: 64,
+        backgroundColor: COLORS.primaryLight,
+        opacity: 0.65,
     },
     title: {
         ...FONTS.h3,
@@ -112,17 +114,17 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
     },
     button: {
-        backgroundColor: COLORS.primary || '#8E24AA',
-        height: 52,
+        backgroundColor: COLORS.primary,
+        height: 50,
         borderRadius: 12,
         width: '80%',
         justifyContent: 'center',
         alignItems: 'center',
-        elevation: 3,
-        shadowColor: COLORS.primary || '#8E24AA',
+        elevation: 2,
+        shadowColor: COLORS.primary,
         shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.25,
-        shadowRadius: 5,
+        shadowOpacity: 0.2,
+        shadowRadius: 6,
     },
     buttonDisabled: {
         opacity: 0.8,

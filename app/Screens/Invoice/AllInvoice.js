@@ -7,6 +7,7 @@ import { GlobalStyleSheet } from '../../constants/StyleSheet';
 import Header from '../../layout/Header';
 import { COLORS, FONTS, SIZES } from '../../constants/theme';
 import { getAllInvoicesRequest } from '../../store/slices/invoice/invoiceSlice';
+import SearchBar from '../../components/SearchBar';
 
 const AllInvoice = () => {
     const navigation = useNavigation();
@@ -127,16 +128,12 @@ const AllInvoice = () => {
             >
                 <View style={GlobalStyleSheet.container}>
                     {/* Search Bar */}
-                    <View style={{ marginBottom: 15, flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.white, paddingHorizontal: 15, borderRadius: SIZES.radius, height: 48, ...GlobalStyleSheet.shadow }}>
-                        <Feather name="search" size={20} color={COLORS.text} />
-                        <TextInput
-                            style={{ ...FONTS.font, flex: 1, marginLeft: 10, color: COLORS.title }}
-                            placeholder="Search by Invoice ID or Contract..."
-                            placeholderTextColor={COLORS.text}
-                            value={searchText}
-                            onChangeText={setSearchText}
-                        />
-                    </View>
+                    <SearchBar
+                        placeholder="Search by Invoice ID or Contract..."
+                        value={searchText}
+                        onChangeText={setSearchText}
+                        containerStyle={{ marginBottom: 15 }}
+                    />
 
                     {loading && !refreshing && displayData.length === 0 ? (
                         <View style={{ padding: 40, alignItems: 'center' }}>

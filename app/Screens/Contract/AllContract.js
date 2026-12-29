@@ -8,7 +8,9 @@ import { useNavigation } from '@react-navigation/native';
 import { useDispatch, useSelector } from 'react-redux';
 import { getAllContractsRequest, cancelContractRequest, resetCancelContract } from '../../store/slices/contract/allContract/allContractSlice';
 import axiosInstance from '../../services/api/axiosInstance';
+import { fetchContractRoleAndPermissions, fetchContractLoadingsSummary } from '../../services/contract/contractPermissions';
 import CustomAlert from '../../components/Modal/CustomAlert';
+import SearchBar from '../../components/SearchBar';
 
 const TO_MT = {
   mt: 1, "metric tonne": 1, "metric ton": 1, tonne: 1, t: 1,
@@ -42,6 +44,14 @@ const AllContract = () => {
     const [cancellationReason, setCancellationReason] = useState('');
     const [checkingRole, setCheckingRole] = useState(false);
     const [checkingLoading, setCheckingLoading] = useState(false);
+    const [cancelCheck, setCancelCheck] = useState({
+        status: 'idle', // 'idle' | 'checking' | 'allowed' | 'blocked'
+        icon: 'alert-circle',
+        color: COLORS.warning,
+        bg: COLORS.orangeBg,
+        title: '',
+        message: '',
+    });
 
     // CustomAlert States
     const [alertVisible, setAlertVisible] = useState(false);
@@ -89,44 +99,86 @@ const AllContract = () => {
         setTimeout(() => setRefreshing(false), 1000);
     };
 
-    // Handle cancel contract (with role/loading checks)
+    // Handle cancel contract (opens popup immediately with loading & role/loading checks)
     const handleCancelContract = async (contract) => {
+        if (!contract?.id) return;
+
+        setSelectedContract(contract);
+        setCancellationReason('');
+        setCancelCheck({
+            status: 'checking',
+            icon: 'loader',
+            color: COLORS.primary,
+            bg: COLORS.pinkLight,
+            title: 'Checking Permissions...',
+            message: '',
+        });
+        setCancelModalVisible(true);
         setCheckingRole(true);
+
         try {
-            // 1. Permission check
-            const roleRes = await axiosInstance.get(`/contract/${contract.id}/my-role`);
-            if (!roleRes.data?.permissions?.can_cancel) {
-                const roleName = (roleRes.data?.my_roles || []).join(", ") || "Your role";
-                showAlert("Not Permitted", `${roleName} doesn't have permission to cancel this contract, only Contract Creator can cancel contract.`, "warning");
-                setCheckingRole(false);
+            // 1. Permission check (only broker with can_cancel permission)
+            const roleInfo = await fetchContractRoleAndPermissions(contract.id);
+            if (!roleInfo.canCancel) {
+                setCancelCheck({
+                    status: 'blocked',
+                    icon: 'shield-off',
+                    color: COLORS.danger,
+                    bg: COLORS.redBg,
+                    title: 'Cancellation Not Permitted',
+                    message: `${roleInfo.roleLabel} doesn't have permission to cancel this contract. Only a Broker with cancel permission can cancel.`,
+                });
                 return;
             }
 
-            // 2. Loading check
+            // 2. Loading check (allow only when total loadings === 0)
             setCheckingRole(false);
             setCheckingLoading(true);
-            const loadingRes = await axiosInstance.get(`/contract-loading/by-contract/${contract.id}`);
-            const loadings = loadingRes.data?.loadings || loadingRes.data || [];
-            if (loadings.length > 0) {
-                showAlert("Cancellation Not Allowed", `This contract already has ${loadings.length} loading(s) recorded. A contract with active loadings cannot be cancelled.`, "warning");
-                setCheckingLoading(false);
+            setCancelCheck(prev => ({
+                ...prev,
+                title: 'Checking Loadings Status...',
+            }));
+
+            const loadingInfo = await fetchContractLoadingsSummary(contract.id);
+            if (loadingInfo.hasLoading) {
+                setCancelCheck({
+                    status: 'blocked',
+                    icon: 'truck',
+                    color: COLORS.warning,
+                    bg: COLORS.orangeBg,
+                    title: 'Cancellation Not Allowed',
+                    message: `This contract already has ${loadingInfo.totalLoadings} loading(s) recorded. Since loading has started, this contract cannot be cancelled.`,
+                });
                 return;
             }
 
-            // 3. Prompt cancellation reason modal
-            setCheckingLoading(false);
-            setSelectedContract(contract);
-            setCancellationReason('');
-            setCancelModalVisible(true);
+            // 3. All checks pass -> allow reason input & submission
+            setCancelCheck({
+                status: 'allowed',
+                icon: 'check-circle',
+                color: COLORS.success,
+                bg: COLORS.greenAlertBg,
+                title: '',
+                message: '',
+            });
         } catch (err) {
             console.error(err);
-            showAlert("Check Failed", err?.response?.data?.message || "Unable to verify contract status. Please try again.", "error");
+            setCancelCheck({
+                status: 'blocked',
+                icon: 'alert-circle',
+                color: COLORS.danger,
+                bg: COLORS.redBg,
+                title: 'Check Failed',
+                message: err?.response?.data?.message || 'Unable to verify contract status. Please try again.',
+            });
+        } finally {
             setCheckingRole(false);
             setCheckingLoading(false);
         }
     };
 
     const handleSubmitCancellation = () => {
+        if (cancelCheck.status !== 'allowed') return;
         if (!cancellationReason.trim()) {
             showAlert("Validation", "Please enter the reason for cancellation.", "warning");
             return;
@@ -293,16 +345,12 @@ const AllContract = () => {
             {/* FIXED TOP FILTER BAR */}
             <View style={{ backgroundColor: COLORS.white, padding: 15, borderBottomWidth: 1, borderBottomColor: COLORS.borderColorLight }}>
                 {/* Search Input */}
-                <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, paddingHorizontal: 10, height: 42, marginBottom: 12 }}>
-                    <Feather name="search" size={16} color="#9ca3af" style={{ marginRight: 8 }} />
-                    <TextInput
-                        style={{ flex: 1, ...FONTS.fontSm, color: '#374151', padding: 0 }}
-                        placeholder="Search by contract no., buyer, seller..."
-                        placeholderTextColor="#9ca3af"
-                        value={searchText}
-                        onChangeText={setSearchText}
-                    />
-                </View>
+                <SearchBar
+                    placeholder="Search by contract no., buyer, seller..."
+                    value={searchText}
+                    onChangeText={setSearchText}
+                    containerStyle={{ marginBottom: 12 }}
+                />
 
                 {/* Status Segment Tabs */}
                 <View>
@@ -365,23 +413,6 @@ const AllContract = () => {
                 )}
             </ScrollView>
 
-            {/* Checking loader overlays */}
-            {(checkingRole || checkingLoading) && (
-                <View style={{
-                    position: 'absolute',
-                    top: 0, left: 0, right: 0, bottom: 0,
-                    backgroundColor: 'rgba(0,0,0,0.4)',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    zIndex: 9999
-                }}>
-                    <ActivityIndicator size="large" color={COLORS.primary} />
-                    <Text style={{ ...FONTS.font, color: COLORS.white, marginTop: 10, fontWeight: '600' }}>
-                        {checkingRole ? "Verifying Permissions..." : "Checking Loadings Status..."}
-                    </Text>
-                </View>
-            )}
-
             {/* Cancel Request Modal */}
             <Modal
                 visible={cancelModalVisible}
@@ -405,42 +436,93 @@ const AllContract = () => {
                         gap: 15,
                         ...GlobalStyleSheet.shadow
                     }}>
-                        <Text style={{ ...FONTS.h5, color: COLORS.title }}>Cancel Contract – {selectedContract?.contract_number || selectedContract?.id}</Text>
-                        
-                        <View style={{ gap: 8 }}>
-                            <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600' }}>Cancellation Reason *</Text>
-                            <TextInput
-                                style={{
-                                    borderWidth: 1,
-                                    borderColor: COLORS.borderColor,
-                                    borderRadius: 8,
-                                    padding: 10,
-                                    height: 100,
-                                    textAlignVertical: 'top',
-                                    color: COLORS.title,
-                                    ...FONTS.font
-                                }}
-                                multiline={true}
-                                placeholder="Enter the reason for cancellation..."
-                                value={cancellationReason}
-                                onChangeText={setCancellationReason}
-                            />
-                        </View>
+                        <Text style={{ ...FONTS.h5, color: COLORS.title }}>
+                            Cancel Contract – {selectedContract?.contract_number || selectedContract?.id}
+                        </Text>
 
-                        <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                            <TouchableOpacity
-                                onPress={() => setCancelModalVisible(false)}
-                                style={{ flex: 1, backgroundColor: COLORS.redBg, paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}
-                            >
-                                <Text style={{ ...FONTS.font, color: COLORS.danger, fontWeight: '600' }}>Cancel</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                onPress={handleSubmitCancellation}
-                                style={{ flex: 1, backgroundColor: COLORS.blueButton, paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}
-                            >
-                                <Text style={{ ...FONTS.font, color: COLORS.white, fontWeight: '600' }}>Submit Request</Text>
-                            </TouchableOpacity>
-                        </View>
+                        {cancelCheck.status === 'checking' && (
+                            <View style={{ paddingVertical: 28, alignItems: 'center', gap: 12 }}>
+                                <ActivityIndicator size="large" color={COLORS.primary} />
+                                <Text style={{ ...FONTS.font, color: COLORS.text, fontWeight: '600' }}>
+                                    {cancelCheck.title || (checkingRole ? 'Verifying Permissions...' : 'Checking Loadings Status...')}
+                                </Text>
+                            </View>
+                        )}
+
+                        {cancelCheck.status === 'blocked' && (
+                            <View style={{ alignItems: 'center', paddingVertical: 10, gap: 12 }}>
+                                <View style={{
+                                    width: 58,
+                                    height: 58,
+                                    borderRadius: 29,
+                                    backgroundColor: cancelCheck.bg,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                }}>
+                                    <Feather name={cancelCheck.icon} size={26} color={cancelCheck.color} />
+                                </View>
+                                <Text style={{ ...FONTS.h6, color: COLORS.title, textAlign: 'center' }}>
+                                    {cancelCheck.title}
+                                </Text>
+                                <Text style={{ ...FONTS.fontSm, color: COLORS.text, textAlign: 'center', lineHeight: 20 }}>
+                                    {cancelCheck.message}
+                                </Text>
+                                <TouchableOpacity
+                                    onPress={() => setCancelModalVisible(false)}
+                                    style={{
+                                        marginTop: 6,
+                                        width: '100%',
+                                        backgroundColor: COLORS.primaryLight,
+                                        borderWidth: 1,
+                                        borderColor: COLORS.primary,
+                                        paddingVertical: 11,
+                                        borderRadius: 10,
+                                        alignItems: 'center',
+                                    }}
+                                >
+                                    <Text style={{ ...FONTS.font, color: COLORS.primary, fontWeight: '600' }}>Close</Text>
+                                </TouchableOpacity>
+                            </View>
+                        )}
+
+                        {cancelCheck.status === 'allowed' && (
+                            <>
+                                <View style={{ gap: 8 }}>
+                                    <Text style={{ ...FONTS.font, color: COLORS.title, fontWeight: '600' }}>Cancellation Reason *</Text>
+                                    <TextInput
+                                        style={{
+                                            borderWidth: 1,
+                                            borderColor: COLORS.borderColor,
+                                            borderRadius: 8,
+                                            padding: 10,
+                                            height: 100,
+                                            textAlignVertical: 'top',
+                                            color: COLORS.title,
+                                            ...FONTS.font
+                                        }}
+                                        multiline={true}
+                                        placeholder="Enter the reason for cancellation..."
+                                        value={cancellationReason}
+                                        onChangeText={setCancellationReason}
+                                    />
+                                </View>
+
+                                <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
+                                    <TouchableOpacity
+                                        onPress={() => setCancelModalVisible(false)}
+                                        style={{ flex: 1, backgroundColor: COLORS.redBg, paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}
+                                    >
+                                        <Text style={{ ...FONTS.font, color: COLORS.danger, fontWeight: '600' }}>Cancel</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity
+                                        onPress={handleSubmitCancellation}
+                                        style={{ flex: 1, backgroundColor: COLORS.blueButton, paddingVertical: 10, borderRadius: 8, alignItems: 'center' }}
+                                    >
+                                        <Text style={{ ...FONTS.font, color: COLORS.white, fontWeight: '600' }}>Submit Request</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            </>
+                        )}
                     </View>
                 </View>
             </Modal>

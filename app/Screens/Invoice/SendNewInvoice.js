@@ -29,6 +29,7 @@ import CustomButton from '../../components/CustomButton';
 import CustomAlert from '../../components/Modal/CustomAlert';
 import UploadSourceModal from '../../components/Modal/UploadSourceModal';
 import AdvanceFilter from '../../components/Filter/AdvanceFilter';
+import SearchBar from '../../components/SearchBar';
 import Feather from "react-native-vector-icons/Feather";
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
@@ -645,40 +646,36 @@ const SendNewInvoice = () => {
 
                     {/* Search Bar + Filter Button */}
                     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center', marginBottom: 15 }}>
-                        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8f9fa', borderWidth: 1, borderColor: '#e9ecef', borderRadius: 8, paddingHorizontal: 10, height: 42 }}>
-                            <Feather name="search" size={16} color="#9ca3af" style={{ marginRight: 8 }} />
-                            <TextInput
-                                style={{ flex: 1, ...FONTS.fontSm, color: '#374151', padding: 0 }}
-                                placeholder="Search by contract no..."
-                                placeholderTextColor="#9ca3af"
-                                value={quickSearch}
-                                onChangeText={(text) => {
-                                    setQuickSearch(text);
-                                    if (text.trim() !== '') {
-                                        setHasSearched(true);
-                                        const q = text.toLowerCase().trim();
-                                        const localMatches = (allContracts || []).filter(item =>
-                                            (item.contract_number || item.id || '').toString().toLowerCase().includes(q) ||
-                                            (item.seller_name || item.seller || '').toLowerCase().includes(q) ||
-                                            (item.buyer_name || item.buyer || '').toLowerCase().includes(q)
-                                        );
-                                        dispatch({
-                                            type: 'sendNewInvoice/searchContractsSuccess',
-                                            payload: localMatches
-                                        });
-                                    } else {
-                                        setHasSearched(false);
-                                        const activeContracts = (allContracts || [])
-                                            .filter(contract => contract.status === 'active' || contract.status === 'Active')
-                                            .slice(0, 10);
-                                        dispatch({
-                                            type: 'sendNewInvoice/searchContractsSuccess',
-                                            payload: activeContracts
-                                        });
-                                    }
-                                }}
-                            />
-                        </View>
+                        <SearchBar
+                            containerStyle={{ flex: 1 }}
+                            placeholder="Search by contract no..."
+                            value={quickSearch}
+                            onChangeText={(text) => {
+                                setQuickSearch(text);
+                                if (text.trim() !== '') {
+                                    setHasSearched(true);
+                                    const q = text.toLowerCase().trim();
+                                    const localMatches = (allContracts || []).filter(item =>
+                                        (item.contract_number || item.id || '').toString().toLowerCase().includes(q) ||
+                                        (item.seller_name || item.seller || '').toLowerCase().includes(q) ||
+                                        (item.buyer_name || item.buyer || '').toLowerCase().includes(q)
+                                    );
+                                    dispatch({
+                                        type: 'sendNewInvoice/searchContractsSuccess',
+                                        payload: localMatches
+                                    });
+                                } else {
+                                    setHasSearched(false);
+                                    const activeContracts = (allContracts || [])
+                                        .filter(contract => contract.status === 'active' || contract.status === 'Active')
+                                        .slice(0, 10);
+                                    dispatch({
+                                        type: 'sendNewInvoice/searchContractsSuccess',
+                                        payload: activeContracts
+                                    });
+                                }
+                            }}
+                        />
 
                         <TouchableOpacity
                             onPress={() => setShowAdvanced(!showAdvanced)}

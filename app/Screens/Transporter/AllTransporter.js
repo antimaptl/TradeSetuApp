@@ -11,6 +11,7 @@ import LinearGradient from 'react-native-linear-gradient';
 import ConfirmModal from '../../components/Modal/ConfirmModal';
 import CustomAlert from '../../components/Modal/CustomAlert';
 import { updateTransporterApi } from '../../services/api/transporter/transporterApi';
+import SearchBar from '../../components/SearchBar';
 
 const AllTransporter = (props) => {
     const dispatch = useDispatch();
@@ -173,32 +174,12 @@ const AllTransporter = (props) => {
                     alignItems: 'center',
                     gap: 10
                 }}>
-                    <View style={{
-                        flex: 1,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        backgroundColor: COLORS.white,
-                        borderRadius: 12,
-                        borderWidth: 1,
-                        borderColor: COLORS.borderColor,
-                        paddingHorizontal: 15,
-                        height: 50,
-                        ...GlobalStyleSheet.shadow
-                    }}>
-                        <Feather name="search" size={20} color={'rgba(0,0,0,0.4)'} />
-                        <TextInput
-                            style={{ ...FONTS.font, color: COLORS.title, flex: 1, marginLeft: 10, height: '100%' }}
-                            placeholder="Search Transporters..."
-                            placeholderTextColor={'rgba(0,0,0,0.4)'}
-                            value={searchQuery}
-                            onChangeText={setSearchQuery}
-                        />
-                        {searchQuery.length > 0 && (
-                            <TouchableOpacity onPress={() => setSearchQuery('')}>
-                                <Feather name="x" size={18} color={'rgba(0,0,0,0.4)'} />
-                            </TouchableOpacity>
-                        )}
-                    </View>
+                    <SearchBar
+                        placeholder="Search Transporters..."
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                        containerStyle={{ flex: 1, height: 48 }}
+                    />
                     <TouchableOpacity
                         style={{
                             height: 50,
